@@ -1,8 +1,9 @@
-import { canCancelBooking, hasEventStarted } from '../../domain/bookingPolicy.js';
+import { hasEventStarted } from '../../domain/bookingPolicy.js';
 import type { Clock } from '../../domain/clock.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../domain/errors.js';
 import { calculateTotalPrice } from '../../domain/money.js';
 import type { EventCategoryDto } from '../events/eventService.js';
+import { toBookingDto } from './bookingMappers.js';
 
 export type BookingStatusDto = 'confirmed' | 'cancelled';
 
@@ -140,25 +141,13 @@ export class BookingService {
         bookedAt: now,
       });
 
-      return {
-        id: created.id,
-        eventId: created.eventId,
-        tickets: created.tickets,
-        unitPrice: created.unitPrice,
-        totalPrice: created.totalPrice,
-        status: created.status,
-        bookedAt: created.bookedAt.toISOString(),
-        cancelledAt: created.cancelledAt ? created.cancelledAt.toISOString() : null,
-        canCancel: canCancelBooking(created.status, reserved.dateTime, now),
-        event: {
-          id: reserved.id,
-          code: reserved.code,
-          name: reserved.name,
-          venue: reserved.venue,
-          category: reserved.category,
-          dateTime: reserved.dateTime.toISOString(),
+      return toBookingDto(
+        {
+          ...created,
+          event: reserved,
         },
-      };
+        now,
+      );
     });
   }
 
@@ -190,25 +179,14 @@ export class BookingService {
 
       await tx.addAvailableSeats(booking.eventId, booking.tickets);
 
-      return {
-        id: booking.id,
-        eventId: booking.eventId,
-        tickets: booking.tickets,
-        unitPrice: booking.unitPrice,
-        totalPrice: booking.totalPrice,
-        status: 'cancelled',
-        bookedAt: booking.bookedAt.toISOString(),
-        cancelledAt: now.toISOString(),
-        canCancel: false,
-        event: {
-          id: booking.event.id,
-          code: booking.event.code,
-          name: booking.event.name,
-          venue: booking.event.venue,
-          category: booking.event.category,
-          dateTime: booking.event.dateTime.toISOString(),
+      return toBookingDto(
+        {
+          ...booking,
+          status: 'cancelled',
+          cancelledAt: now,
         },
-      };
+        now,
+      );
     });
   }
 }
