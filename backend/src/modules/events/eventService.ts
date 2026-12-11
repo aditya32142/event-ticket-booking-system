@@ -1,5 +1,5 @@
 import type { Clock } from '../../domain/clock.js';
-import type { CreateEventInput } from './eventSchemas.js';
+import type { CreateEventInput, UpdateEventInput } from './eventSchemas.js';
 
 export type EventCategoryDto = 'concert' | 'conference' | 'sports' | 'theatre';
 
@@ -18,10 +18,13 @@ export interface EventDTO {
 export interface EventRepository {
   create(input: CreateEventInput): Promise<EventDTO>;
   listUpcoming(now: Date): Promise<EventDTO[]>;
+  update(id: string, input: UpdateEventInput): Promise<EventDTO>;
+  delete(id: string): Promise<void>;
+  addSeats(id: string, seats: number): Promise<EventDTO>;
 }
 
 /**
- * Coordinates event creation and upcoming listing rules using an injected Clock.
+ * Coordinates event lifecycle rules using an injected repository and Clock.
  */
 export class EventService {
   constructor(
@@ -35,5 +38,17 @@ export class EventService {
 
   listUpcoming(): Promise<EventDTO[]> {
     return this.repo.listUpcoming(this.clock.now());
+  }
+
+  updateEvent(id: string, input: UpdateEventInput): Promise<EventDTO> {
+    return this.repo.update(id, input);
+  }
+
+  deleteEvent(id: string): Promise<void> {
+    return this.repo.delete(id);
+  }
+
+  addSeats(id: string, seats: number): Promise<EventDTO> {
+    return this.repo.addSeats(id, seats);
   }
 }

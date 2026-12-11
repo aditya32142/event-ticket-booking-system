@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { CreateEventInput } from './eventSchemas.js';
+import type { AddSeatsInput, CreateEventInput, UpdateEventInput } from './eventSchemas.js';
 import type { EventService } from './eventService.js';
 
 /**
@@ -17,5 +17,25 @@ export class EventController {
   listUpcoming = async (_req: Request, res: Response): Promise<void> => {
     const events = await this.eventService.listUpcoming();
     res.status(200).json({ data: events });
+  };
+
+  update = async (_req: Request, res: Response): Promise<void> => {
+    const { id } = res.locals.params as { id: string };
+    const input = res.locals.body as UpdateEventInput;
+    const updated = await this.eventService.updateEvent(id, input);
+    res.status(200).json({ data: updated });
+  };
+
+  remove = async (_req: Request, res: Response): Promise<void> => {
+    const { id } = res.locals.params as { id: string };
+    await this.eventService.deleteEvent(id);
+    res.status(204).send();
+  };
+
+  addSeats = async (_req: Request, res: Response): Promise<void> => {
+    const { id } = res.locals.params as { id: string };
+    const { seats } = res.locals.body as AddSeatsInput;
+    const updated = await this.eventService.addSeats(id, seats);
+    res.status(200).json({ data: updated });
   };
 }
