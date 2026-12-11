@@ -126,8 +126,8 @@ Latest full run recorded in [docs/test-report/REPORT.md](docs/test-report/REPORT
 | Suite | Test Files | Tests Passed | Statements | Branches | Functions | Lines |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Backend (`backend/`)** | 19 passed (19) | 106 passed (106) | 96.14% | 85.71% | 100.00% | 96.12% |
-| **Frontend (`frontend/`)** | 7 passed (7) | 26 passed (26) | 82.79% | 76.05% | 79.48% | 85.36% |
-| **Total** | **26 passed** | **132 passed** | — | — | — | — |
+| **Frontend (`frontend/`)** | 9 passed (9) | 30 passed (30) | 80.44% | 74.50% | 73.28% | 83.50% |
+| **Total** | **28 passed** | **136 passed** | — | — | — | — |
 
 > **TDD Git History Note:** This repository preserves explicit `RED → GREEN → REFACTOR` commit pairs on `main`. Intentional `RED` commits add failing tests first and therefore show red CI checks by design before the immediately following `GREEN` commit turns CI green.
 

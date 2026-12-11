@@ -1,8 +1,10 @@
 import type { EventDTO } from '../../api/types';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { EventImage } from '../../components/EventImage';
 import { Modal } from '../../components/Modal';
 import { formatLocalDateTime } from '../../lib/dates';
+import { getEventMedia } from '../../lib/eventMedia';
 import { formatInr } from '../../lib/money';
 
 export function EventDetailsDialog({
@@ -21,10 +23,17 @@ export function EventDetailsDialog({
   bookLabel: string;
 }) {
   if (!event) return null;
+  const media = getEventMedia(event);
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={event.name} description={`Code: ${event.code}`}>
       <div className="space-y-4 text-sm">
+        <EventImage
+          src={media.src}
+          alt={media.alt}
+          gradient={media.gradient}
+          className="aspect-[16/9] w-full rounded-xl"
+        />
         <div className="flex items-center gap-2">
           <Badge tone="indigo">{event.category}</Badge>
           <span className="text-slate-500">
