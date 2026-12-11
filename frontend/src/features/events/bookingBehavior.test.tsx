@@ -76,7 +76,7 @@ describe('EventCard & BookDialog F-first behavior (UI-09, UI-10, UI-11)', () => 
       <BookDialog event={{ ...eventOpen, seatsAvailable: 5, ticketPrice: 19.99 }} open={true} onOpenChange={() => {}} />,
     );
 
-    const input = screen.getByLabelText(/tickets/i);
+    const input = screen.getByLabelText(/^tickets$/i);
     const minus = screen.getByRole('button', { name: /decrease tickets/i });
     const plus = screen.getByRole('button', { name: /increase tickets/i });
     const confirm = screen.getByRole('button', { name: /confirm booking/i });

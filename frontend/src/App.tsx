@@ -1,14 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link, Route, Routes } from 'react-router-dom';
-import { listUpcomingEvents } from './api/eventsApi';
 import { GuestOnlyRoute, RequireAdminRoute, RequireAuthRoute } from './features/auth/Guards';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
-
-function DashboardPlaceholder() {
-  useQuery({ queryKey: ['events'], queryFn: listUpcomingEvents });
-  return <div>Dashboard</div>;
-}
+import { DashboardPage } from './features/events/DashboardPage';
 
 export function AppRoutes() {
   return (
@@ -18,7 +12,7 @@ export function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
       </Route>
       <Route element={<RequireAuthRoute />}>
-        <Route path="/" element={<DashboardPlaceholder />} />
+        <Route path="/" element={<DashboardPage />} />
         <Route path="/bookings" element={<div>My Bookings</div>} />
         <Route element={<RequireAdminRoute />}>
           <Route path="/admin" element={<div>Admin Console</div>} />
