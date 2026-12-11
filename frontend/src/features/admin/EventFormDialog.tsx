@@ -1,0 +1,237 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
+import { createEvent, updateEvent } from '../../api/eventsApi';
+import type { EventCategory, EventDTO } from '../../api/types';
+import { Button } from '../../components/Button';
+import { Input } from '../../components/Input';
+import { Modal } from '../../components/Modal';
+import { Select } from '../../components/Select';
+import { useToast } from '../../components/Toast';
+import { toDateTimeLocalValue } from '../../lib/dates';
+import { validateEventForm, type FieldErrors } from '../../lib/validators';
+
+interface EventFormDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  event: EventDTO | null;
+}
+
+interface EventFormBodyProps {
+  event: EventDTO | null;
+  onSuccess: () => void;
+  onCancel: () => void;
+}
+
+function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
+  const isEdit = event !== null;
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  const [code, setCode] = useState(event?.code ?? '');
+  const [name, setName] = useState(event?.name ?? '');
+  const [venue, setVenue] = useState(event?.venue ?? '');
+  const [category, setCategory] = useState<EventCategory>(event?.category ?? 'concert');
+  const [dateTimeLocal, setDateTimeLocal] = useState(
+    event ? toDateTimeLocalValue(event.dateTime) : '',
+  );
+  const [ticketPrice, setTicketPrice] = useState(
+    event ? String(event.ticketPrice) : '',
+  );
+  const [seatsAvailable, setSeatsAvailable] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const payload = {
+        code: code.trim().toUpperCase(),
+        name: name.trim(),
+        venue: venue.trim(),
+        category,
+        dateTime: new Date(dateTimeLocal).toISOString(),
+        ticketPrice: Number(ticketPrice),
+      };
+
+      if (isEdit && event) {
+        return updateEvent(event.id, payload);
+      }
+      return createEvent({
+        ...payload,
+        seatsAvailable: Number(seatsAvailable),
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['events'] });
+      showToast(isEdit ? 'Event updated successfully.' : 'Event created successfully.', 'success');
+      onSuccess();
+    },
+    onError: (err) => {
+      if (err instanceof ApiError) {
+        if (err.code === 'EVENT_CODE_TAKEN') {
+          setErrors((prev) => ({ ...prev, code: err.message }));
+          return;
+        }
+        if (err.code === 'VALIDATION_ERROR' && err.details?.length) {
+          const mapped: FieldErrors = {};
+          for (const detail of err.details) {
+            if (detail.field && !mapped[detail.field]) {
+              mapped[detail.field === 'dateTime' ? 'dateTimeLocal' : detail.field] = detail.message;
+            }
+          }
+          if (Object.keys(mapped).length > 0) {
+            setErrors(mapped);
+            return;
+          }
+        }
+        setFormError(err.message);
+        return;
+      }
+      setFormError('Unable to save event. Please try again.');
+    },
+  });
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    const validationErrors = validateEventForm(
+      { code, name, venue, category, dateTimeLocal, ticketPrice, seatsAvailable },
+      !isEdit,
+    );
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+    setErrors({});
+    mutation.mutate();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          label="Event code"
+          placeholder="EV-SUMMIT"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          error={errors.code}
+          maxLength={20}
+        />
+        <Select
+          label="Category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value as EventCategory)}
+          error={errors.category}
+        >
+          <option value="concert">Concert</option>
+          <option value="conference">Conference</option>
+          <option value="sports">Sports</option>
+          <option value="theatre">Theatre</option>
+        </Select>
+      </div>
+
+      <Input
+        label="Event name"
+        placeholder="Annual Tech Summit"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={errors.name}
+        maxLength={150}
+      />
+
+      <Input
+        label="Venue"
+        placeholder="Convention Center"
+        value={venue}
+        onChange={(e) => setVenue(e.target.value)}
+        error={errors.venue}
+        maxLength={150}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          label="Date & time"
+          type="datetime-local"
+          value={dateTimeLocal}
+          onChange={(e) => setDateTimeLocal(e.target.value)}
+          error={errors.dateTimeLocal}
+        />
+        <Input
+          label="Ticket price (₹)"
+          type="number"
+          step="0.01"
+          min="0"
+          placeholder="499.00"
+          value={ticketPrice}
+          onChange={(e) => setTicketPrice(e.target.value)}
+          error={errors.ticketPrice}
+        />
+      </div>
+
+      {isEdit && event ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+          <p className="font-semibold">
+            Seats: {event.seatsAvailable} / {event.totalSeats}
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Seat capacity is managed separately — use Add seats from the event row.
+          </p>
+        </div>
+      ) : (
+        <Input
+          label="Initial seats"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="100"
+          value={seatsAvailable}
+          onChange={(e) => setSeatsAvailable(e.target.value)}
+          error={errors.seatsAvailable}
+        />
+      )}
+
+      {formError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700"
+        >
+          {formError}
+        </div>
+      )}
+
+      <div className="flex justify-end gap-3 pt-2">
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={mutation.isPending}>
+          {isEdit ? 'Save changes' : 'Create event'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function EventFormDialog({ open, onOpenChange, event }: EventFormDialogProps) {
+  const isEdit = event !== null;
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={isEdit ? `Edit event · ${event.code}` : 'Create event'}
+      description={
+        isEdit
+          ? 'Update event metadata. Existing seat capacity cannot be overwritten here.'
+          : 'Schedule a new event with initial seat capacity.'
+      }
+    >
+      {open && (
+        <EventFormBody
+          key={event?.id ?? 'create'}
+          event={event}
+          onSuccess={() => onOpenChange(false)}
+          onCancel={() => onOpenChange(false)}
+        />
+      )}
+    </Modal>
+  );
+}

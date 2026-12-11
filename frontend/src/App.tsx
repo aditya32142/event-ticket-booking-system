@@ -1,4 +1,5 @@
 import { Link, Route, Routes } from 'react-router-dom';
+import { AdminPage } from './features/admin/AdminPage';
 import { GuestOnlyRoute, RequireAdminRoute, RequireAuthRoute } from './features/auth/Guards';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
@@ -16,7 +17,7 @@ export function AppRoutes() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/bookings" element={<MyBookingsPage />} />
         <Route element={<RequireAdminRoute />}>
-          <Route path="/admin" element={<div>Admin Console</div>} />
+          <Route path="/admin" element={<AdminPage />} />
         </Route>
       </Route>
       <Route

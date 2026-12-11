@@ -19,7 +19,7 @@ function signInAsAdmin() {
 describe('Admin Console (UI-18 to UI-21)', () => {
   it('UI-18: creates event and surfaces 409 EVENT_CODE_TAKEN inline on code field', async () => {
     signInAsAdmin();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let events: EventDTO[] = [eventOpen];
     let forceDuplicate = true;
 
@@ -159,7 +159,9 @@ describe('Admin Console (UI-18 to UI-21)', () => {
     renderWithProviders(<AdminPage />);
     const table = await screen.findByRole('table');
     const deleteButtons = within(table).getAllByRole('button', { name: /^delete$/i });
-    await user.click(deleteButtons[0]);
+    const firstDeleteButton = deleteButtons[0];
+    if (!firstDeleteButton) throw new Error('Expected Delete button');
+    await user.click(firstDeleteButton);
 
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /confirm delete/i }));
@@ -199,6 +201,7 @@ describe('Admin Console (UI-18 to UI-21)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(await within(screen.getByRole('table')).findByText('40 / 125')).toBeInTheDocument();
+    const expectedSeats = `${eventOpen.seatsAvailable + 25} / ${eventOpen.totalSeats + 25}`;
+    expect(await within(screen.getByRole('table')).findByText(expectedSeats)).toBeInTheDocument();
   });
 });
