@@ -18,6 +18,7 @@ This log tracks every AI session used during the Event Ticket Booking System ass
 ### S-2: Full-Stack Implementation via TDD
 - **Date**: 2026-12-11
 - **Tool**: Gemini (Antigravity coding assistant)
-- **Purpose**: Repository setup, Prisma 7 + PostgreSQL schema & constraints, TDD Red-Green-Refactor backend slices (S0–S10), React + Tailwind frontend (UI-01–UI-21), CI workflows, and documentation.
-- **Verification**: Every RED test is run and observed failing before writing GREEN implementation; full suites, `tsc --noEmit`, ESLint, and database constraint/concurrency suites run against real PostgreSQL.
-- **Redactions**: None so far (local file paths and credentials excluded from commits).
+- **Raw Export**: `prompts/02-gemini-2026-12-11-implementation.jsonl`
+- **Purpose**: Repository setup, Prisma 7 + PostgreSQL schema & constraints, TDD Red-Green-Refactor backend slices (S0–S10), React + Tailwind frontend (`UI-01`–`UI-21`), CI workflows, ADRs, and documentation.
+- **Verification**: Every RED test is run and observed failing before writing GREEN implementation; full suites, `tsc --noEmit`, ESLint, and database constraint/concurrency suites run against real PostgreSQL (`localhost:5434`).
+- **Redactions**: None — only local development placeholders were used during coding; production credentials are never placed in chat or commits.

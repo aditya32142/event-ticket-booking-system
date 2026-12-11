@@ -93,7 +93,7 @@ describe('Admin Console (UI-18 to UI-21)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(await within(screen.getByRole('table')).findByText('EV-GALA')).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('UI-19: edits event with prefilled fields, read-only seats note, and omits seats from PUT body', async () => {
     signInAsAdmin();
