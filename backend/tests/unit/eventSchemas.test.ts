@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEventSchema } from '../../src/modules/events/eventSchemas.js';
+import { addSeatsSchema, createEventSchema } from '../../src/modules/events/eventSchemas.js';
 
 const validPayload = {
   code: 'EV-100',
@@ -68,5 +68,10 @@ describe('Event validation schemas (EVT-06 to EVT-10)', () => {
       createEventSchema.safeParse({ ...validPayload, dateTime: '2026-12-20T18:00:00+05:30' })
         .success,
     ).toBe(true);
+  });
+
+  it('EVT-25: addSeatsSchema rejects seats above sanity bound (1000001)', () => {
+    expect(addSeatsSchema.safeParse({ seats: 1_000_001 }).success).toBe(false);
+    expect(addSeatsSchema.safeParse({ seats: 1_000_000 }).success).toBe(true);
   });
 });
