@@ -4,9 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE_URL } from '../../api/client';
 import {
-  bookingCancelled,
   bookingConfirmed,
-  bookingStartedEvent,
   makeFakeJwt,
   userAsha,
 } from '../../test/fixtures';
@@ -26,9 +24,7 @@ describe('My Bookings Page (UI-14 to UI-16)', () => {
     signInAsUser();
     renderWithProviders(<MyBookingsPage />);
 
-    expect(await screen.findByText('EV-OPEN')).toBeInTheDocument();
-    // 3 bookings returned: bookingConfirmed (canCancel: true), bookingCancelled (false), bookingStartedEvent (false)
-    // Mobile cards + desktop table may both exist in DOM or responsive view; use getAllByRole and check count per view or single list
+    expect(await screen.findByText('EV-PAST')).toBeInTheDocument();
     const cancelButtons = screen.getAllByRole('button', { name: /^cancel$/i });
     expect(cancelButtons).toHaveLength(1);
   });
@@ -37,10 +33,13 @@ describe('My Bookings Page (UI-14 to UI-16)', () => {
     signInAsUser();
     const { unmount } = renderWithProviders(<MyBookingsPage />);
 
-    expect(await screen.findByText('EV-OPEN')).toBeInTheDocument();
-    expect(screen.getByText('EV-PAST')).toBeInTheDocument();
-    expect(screen.getAllByText(/confirmed/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/cancelled/i).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText('EV-PAST')).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('EV-OPEN');
+    expect(items[2]).toHaveTextContent('EV-PAST');
+    expect(screen.getAllByText(/^confirmed$/i)).toHaveLength(2);
+    expect(screen.getByText(/^cancelled$/i)).toBeInTheDocument();
     unmount();
 
     server.use(http.get(`${API_BASE_URL}/bookings/me`, () => HttpResponse.json({ data: [] })));
@@ -94,7 +93,7 @@ describe('My Bookings Page (UI-14 to UI-16)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /^cancel$/i })).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/cancelled/i)).toBeInTheDocument();
+    expect(screen.getByText(/^cancelled$/i)).toBeInTheDocument();
     first.unmount();
 
     // Repeat with 409 ALREADY_CANCELLED
