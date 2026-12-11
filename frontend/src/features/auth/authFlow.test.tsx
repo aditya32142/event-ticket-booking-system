@@ -6,7 +6,7 @@ import { AppRoutes } from '../../App';
 import { API_BASE_URL } from '../../api/client';
 import { server } from '../../test/server';
 import { renderWithProviders } from '../../test/renderWithProviders';
-import { adminRoot, makeFakeJwt, userAsha } from '../../test/fixtures';
+import { adminRoot, eventOpen, makeFakeJwt, userAsha } from '../../test/fixtures';
 
 describe('Auth flow, session guard, and role navigation (UI-04, UI-05, UI-17)', () => {
   it('UI-04: login saves token, shows user name & dashboard on success, shows generic error on failure', async () => {
@@ -48,7 +48,7 @@ describe('Auth flow, session guard, and role navigation (UI-04, UI-05, UI-17)', 
             { status: 401 },
           );
         }
-        return HttpResponse.json({ data: [] });
+        return HttpResponse.json({ data: [eventOpen] });
       }),
     );
     window.localStorage.setItem(
@@ -57,7 +57,7 @@ describe('Auth flow, session guard, and role navigation (UI-04, UI-05, UI-17)', 
     );
     const second = renderWithProviders(<AppRoutes />, { initialEntries: ['/'] });
     expect(await screen.findByText('Asha')).toBeInTheDocument();
-    expect(await screen.findByText(/no events available/i)).toBeInTheDocument();
+    expect(await screen.findByText(eventOpen.name)).toBeInTheDocument();
 
     // Logout clears token & cache
     await user.click(screen.getByRole('button', { name: /logout/i }));

@@ -204,4 +204,37 @@ describe('Admin Console (UI-18 to UI-21)', () => {
     const expectedSeats = `${eventOpen.seatsAvailable + 25} / ${eventOpen.totalSeats + 25}`;
     expect(await within(screen.getByRole('table')).findByText(expectedSeats)).toBeInTheDocument();
   });
+
+  it('blocks creating an event with a past date and time client-side without calling API', async () => {
+    signInAsAdmin();
+    const user = userEvent.setup({ delay: null });
+    let postCalled = false;
+
+    server.use(
+      http.get(`${API_BASE_URL}/events`, () => HttpResponse.json({ data: [eventOpen] })),
+      http.post(`${API_BASE_URL}/events`, () => {
+        postCalled = true;
+        return HttpResponse.json({ data: eventOpen }, { status: 201 });
+      }),
+    );
+
+    renderWithProviders(<AdminPage />);
+    await waitFor(() => {
+      expect(screen.getByRole('table')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /\+ create event|create event/i }));
+    const dialog = screen.getByRole('dialog');
+
+    await user.type(within(dialog).getByLabelText(/event code/i), 'EV-PAST99');
+    await user.type(within(dialog).getByLabelText(/event name/i), 'Yesterday Show');
+    await user.type(within(dialog).getByLabelText(/^venue/i), 'City Hall');
+    await user.type(within(dialog).getByLabelText(/date & time/i), '2020-01-01T10:00');
+    await user.type(within(dialog).getByLabelText(/ticket price/i), '100');
+    await user.type(within(dialog).getByLabelText(/initial seats/i), '20');
+
+    await user.click(within(dialog).getByRole('button', { name: /save event|create event/i }));
+    expect(await within(dialog).findByText(/must be in the future/i)).toBeInTheDocument();
+    expect(postCalled).toBe(false);
+  }, 15000);
 });

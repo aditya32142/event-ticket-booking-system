@@ -223,13 +223,17 @@ describe('Events Search API (SRCH-01 to SRCH-15)', () => {
       dateTime: daysFromNowIso(3),
       ticketPrice: 100,
     });
-    await seedEvent({
-      code: 'E-PAST',
-      name: 'Past Show',
-      venue: 'V',
-      category: 'concert',
-      dateTime: pastTime,
-      ticketPrice: 100,
+    await db.prisma.event.create({
+      data: {
+        code: 'E-PAST',
+        name: 'Past Show',
+        venue: 'V',
+        category: 'CONCERT',
+        dateTime: new Date(pastTime),
+        ticketPrice: '100.00',
+        seatsAvailable: 10,
+        totalSeats: 10,
+      },
     });
 
     const noFilters = await request(app)

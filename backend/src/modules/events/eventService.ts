@@ -1,4 +1,5 @@
 import type { Clock } from '../../domain/clock.js';
+import { ValidationError } from '../../domain/errors.js';
 import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './eventSchemas.js';
 
 export type EventCategoryDto = 'concert' | 'conference' | 'sports' | 'theatre';
@@ -33,7 +34,16 @@ export class EventService {
     private readonly clock: Clock,
   ) {}
 
+  private assertFutureEventDate(dateTime: Date): void {
+    if (dateTime.getTime() <= this.clock.now().getTime()) {
+      throw new ValidationError('Event date and time must be in the future', [
+        { field: 'dateTime', message: 'Event date and time must be in the future' },
+      ]);
+    }
+  }
+
   createEvent(input: CreateEventInput): Promise<EventDTO> {
+    this.assertFutureEventDate(input.dateTime);
     return this.repo.create(input);
   }
 
@@ -46,6 +56,7 @@ export class EventService {
   }
 
   updateEvent(id: string, input: UpdateEventInput): Promise<EventDTO> {
+    this.assertFutureEventDate(input.dateTime);
     return this.repo.update(id, input);
   }
 

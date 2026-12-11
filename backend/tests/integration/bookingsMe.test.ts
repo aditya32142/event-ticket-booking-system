@@ -118,7 +118,18 @@ describe('My Bookings API (MB-01 to MB-08)', () => {
   it('MB-07 & MB-08: sets canCancel true only for confirmed bookings on future events', async () => {
     const asha = await registerAndToken('Asha', 'asha@example.com');
     const futureEvent = await createEvent({ code: 'EV-FUT', dateTime: daysFromNowIso(5) });
-    const pastEvent = await createEvent({ code: 'EV-PAST', dateTime: daysFromNowIso(-1) });
+    const pastEvent = await db.prisma.event.create({
+      data: {
+        code: 'EV-PAST',
+        name: 'Past Event',
+        venue: 'Arena',
+        category: 'CONCERT',
+        dateTime: new Date(daysFromNowIso(-1)),
+        ticketPrice: '100.00',
+        seatsAvailable: 10,
+        totalSeats: 10,
+      },
+    });
 
     const futureConfirmed = await request(app)
       .post(`/api/events/${futureEvent.id}/book`)

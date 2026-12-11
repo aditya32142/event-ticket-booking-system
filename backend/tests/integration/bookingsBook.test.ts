@@ -202,7 +202,18 @@ describe('Book Tickets API (BK-01, BK-02, BK-04 to BK-10, BK-13 to BK-17)', () =
 
   it('BK-10: rejects booking for an event that has already started with 409 EVENT_STARTED', async () => {
     const asha = await registerAndToken('Asha', 'asha@example.com');
-    const past = await createEvent({ code: 'E-PAST', dateTime: daysFromNowIso(-1) });
+    const past = await db.prisma.event.create({
+      data: {
+        code: 'E-PAST',
+        name: 'Past Event',
+        venue: 'Arena',
+        category: 'CONCERT',
+        dateTime: new Date(daysFromNowIso(-1)),
+        ticketPrice: '100.00',
+        seatsAvailable: 10,
+        totalSeats: 10,
+      },
+    });
 
     const res = await request(app)
       .post(`/api/events/${past.id}/book`)

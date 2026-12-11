@@ -15,7 +15,18 @@ export class ApiError extends Error {
 export const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:3000/api';
 
-let authTokenGetter: () => string | null = () => null;
+function readStoredAuthToken(): string | null {
+  try {
+    const raw = window.localStorage.getItem('eventix_session');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: unknown };
+    return typeof parsed.token === 'string' && parsed.token.length > 0 ? parsed.token : null;
+  } catch {
+    return null;
+  }
+}
+
+let authTokenGetter: () => string | null = readStoredAuthToken;
 let unauthorizedHandler: () => void = () => {};
 let slowRequestHandler: (isSlow: boolean) => void = () => {};
 

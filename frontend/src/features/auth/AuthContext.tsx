@@ -2,7 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -23,7 +23,10 @@ function isTokenExpired(token: string): boolean {
     const payloadPart = token.split('.')[1];
     if (!payloadPart) return true;
     const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
-    const parsed = JSON.parse(atob(base64)) as { exp?: number };
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { exp?: number };
     if (typeof parsed.exp !== 'number') return false;
     return parsed.exp * 1000 <= Date.now();
   } catch {
@@ -99,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpired(false);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     configureApiClient({
       getToken: () => tokenRef.current,
       onUnauthorized: handleUnauthorized,

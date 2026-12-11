@@ -66,8 +66,11 @@ export function validateEventForm(
   if (!['concert', 'conference', 'sports', 'theatre'].includes(input.category)) {
     errors.category = 'Select a valid category';
   }
-  if (!input.dateTimeLocal || Number.isNaN(new Date(input.dateTimeLocal).getTime())) {
+  const parsedDate = input.dateTimeLocal ? new Date(input.dateTimeLocal) : null;
+  if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
     errors.dateTimeLocal = 'Enter a valid date and time';
+  } else if (parsedDate.getTime() <= Date.now()) {
+    errors.dateTimeLocal = 'Event date and time must be in the future';
   }
   const priceTrimmed = input.ticketPrice.trim();
   if (!PRICE_RE.test(priceTrimmed) || Number(priceTrimmed) > 99_999_999.99) {

@@ -143,10 +143,17 @@ describe('Cancel Booking API (CAN-01 to CAN-05, CAN-07 to CAN-12)', () => {
 
   it('CAN-05: cannot cancel a booking after the event has started (409 EVENT_STARTED)', async () => {
     const asha = await registerAndToken('Asha', 'asha@example.com');
-    const pastEvent = await createEvent({
-      code: 'E-PAST',
-      dateTime: daysFromNowIso(-1),
-      seatsAvailable: 5,
+    const pastEvent = await db.prisma.event.create({
+      data: {
+        code: 'E-PAST',
+        name: 'Past Event',
+        venue: 'Arena',
+        category: 'CONCERT',
+        dateTime: new Date(daysFromNowIso(-1)),
+        ticketPrice: '100.00',
+        seatsAvailable: 5,
+        totalSeats: 5,
+      },
     });
     const booking = await db.prisma.booking.create({
       data: {
@@ -285,10 +292,17 @@ describe('Cancel Booking API (CAN-01 to CAN-05, CAN-07 to CAN-12)', () => {
   it('CAN-12: enforces precedence 404 -> 403 -> 409 ALREADY_CANCELLED -> 409 EVENT_STARTED', async () => {
     const asha = await registerAndToken('Asha', 'asha@example.com');
     const ben = await registerAndToken('Ben', 'ben@example.com');
-    const pastEvent = await createEvent({
-      code: 'E-PAST-CAN',
-      dateTime: daysFromNowIso(-1),
-      seatsAvailable: 5,
+    const pastEvent = await db.prisma.event.create({
+      data: {
+        code: 'E-PAST-CAN',
+        name: 'Past Event',
+        venue: 'Arena',
+        category: 'CONCERT',
+        dateTime: new Date(daysFromNowIso(-1)),
+        ticketPrice: '100.00',
+        seatsAvailable: 5,
+        totalSeats: 5,
+      },
     });
     const cancelledOnPast = await db.prisma.booking.create({
       data: {

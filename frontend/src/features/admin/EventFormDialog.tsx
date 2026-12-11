@@ -152,6 +152,7 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
         <Input
           label="Date & time"
           type="datetime-local"
+          min={toDateTimeLocalValue(new Date().toISOString())}
           value={dateTimeLocal}
           onChange={(e) => setDateTimeLocal(e.target.value)}
           error={errors.dateTimeLocal}

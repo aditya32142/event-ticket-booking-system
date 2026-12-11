@@ -116,10 +116,18 @@ describe('Events Create & List API (EVT-01 to EVT-05, EVT-11 to EVT-13)', () => 
       .post('/api/events')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ ...baseEvent, code: 'E-SOLD', dateTime: futureIso(5), seatsAvailable: 0 });
-    await request(app)
-      .post('/api/events')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ ...baseEvent, code: 'E-PAST', dateTime: futureIso(-1), seatsAvailable: 10 });
+    await db.prisma.event.create({
+      data: {
+        code: 'E-PAST',
+        name: 'Summer Jazz Live',
+        venue: 'City Arena',
+        category: 'CONCERT',
+        dateTime: new Date(futureIso(-1)),
+        ticketPrice: '250.00',
+        seatsAvailable: 10,
+        totalSeats: 10,
+      },
+    });
 
     const res = await request(app)
       .get('/api/events')
