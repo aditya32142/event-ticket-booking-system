@@ -1,6 +1,8 @@
 /**
- * Exact decimal money arithmetic in integer paise/cents. Stub throws until GREEN step.
+ * Computes exact total price in decimal currency using integer minor-unit arithmetic
+ * so values such as 19.99 * 3 evaluate to 59.97 without binary floating-point drift.
  */
-export function calculateTotalPrice(_unitPrice: number, _tickets: number): number {
-  throw new Error('calculateTotalPrice not implemented');
+export function calculateTotalPrice(unitPrice: number, tickets: number): number {
+  const minorUnits = Math.round(unitPrice * 100);
+  return (minorUnits * tickets) / 100;
 }

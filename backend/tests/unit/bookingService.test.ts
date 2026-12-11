@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateTotalPrice } from '../../src/domain/money.js';
-import { ConflictError } from '../../src/domain/errors.js';
+import type { ConflictError } from '../../src/domain/errors.js';
 import {
   BookingService,
   type BookingTxRepository,
