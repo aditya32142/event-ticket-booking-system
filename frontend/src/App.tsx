@@ -1,8 +1,23 @@
-export function App() {
+import { Route, Routes } from 'react-router-dom';
+import { GuestOnlyRoute, RequireAdminRoute, RequireAuthRoute } from './features/auth/Guards';
+import { LoginPage } from './features/auth/LoginPage';
+import { RegisterPage } from './features/auth/RegisterPage';
+
+export function AppRoutes() {
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <h1 className="text-2xl font-bold text-slate-900">Eventix</h1>
-    </main>
+    <Routes>
+      <Route element={<GuestOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route element={<RequireAuthRoute />}>
+        <Route path="/" element={<div>Dashboard</div>} />
+        <Route path="/bookings" element={<div>My Bookings</div>} />
+        <Route element={<RequireAdminRoute />}>
+          <Route path="/admin" element={<div>Admin Console</div>} />
+        </Route>
+      </Route>
+      <Route path="*" element={<div>Page not found</div>} />
+    </Routes>
   );
 }
-export default App;
