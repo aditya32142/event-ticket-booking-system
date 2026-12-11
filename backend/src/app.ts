@@ -9,10 +9,13 @@ import { systemClock } from './domain/clock.js';
 import type { Env } from './config/env.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createAuthenticateMiddleware } from './middleware/auth.js';
 import { AuthController } from './modules/auth/authController.js';
 import { createAuthRouter } from './modules/auth/authRouter.js';
 import { AuthService } from './modules/auth/authService.js';
 import { PrismaUserRepository } from './modules/auth/userRepository.js';
+import { createBookingsRouterStub } from './modules/bookings/bookingsRouter.js';
+import { createEventsRouterStub } from './modules/events/eventsRouter.js';
 import { createTokenService } from './services/tokenService.js';
 
 export interface AppDependencies {
@@ -88,10 +91,13 @@ export function createApp(deps: AppDependencies): Express {
 
   if (deps.prisma) {
     const tokenService = createTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN);
+    const authenticate = createAuthenticateMiddleware(tokenService);
     const userRepo = new PrismaUserRepository(deps.prisma);
     const authService = new AuthService(userRepo, tokenService);
     const authController = new AuthController(authService);
     app.use('/api/auth', createAuthRouter(authController));
+    app.use('/api/events', createEventsRouterStub(authenticate));
+    app.use('/api/bookings', createBookingsRouterStub(authenticate));
   }
 
   app.use(notFoundHandler);
