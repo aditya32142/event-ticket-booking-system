@@ -68,6 +68,9 @@ describe('Money & BookingService boundaries (BK-03, BK-11, BK-12)', () => {
               cancelledAt: null,
             });
           },
+          findBookingWithEvent: () => Promise.resolve(null),
+          markCancelledIfConfirmed: () => Promise.resolve(0),
+          addAvailableSeats: () => Promise.resolve(),
         };
         return fn(tx);
       },
@@ -87,12 +90,62 @@ describe('Money & BookingService boundaries (BK-03, BK-11, BK-12)', () => {
 
   it('CAN-06: rejects cancel at exact event start time (409 EVENT_STARTED) and allows 1s before', async () => {
     const frozenNow = new Date('2026-12-20T10:00:00.000Z');
+    const bookings = new Map([
+      [
+        'bk-now',
+        {
+          id: 'bk-now',
+          userId: 'user-1',
+          eventId: 'evt-now',
+          tickets: 1,
+          unitPrice: 100,
+          totalPrice: 100,
+          status: 'confirmed' as const,
+          bookedAt: new Date('2026-12-19T10:00:00.000Z'),
+          cancelledAt: null,
+          event: {
+            id: 'evt-now',
+            code: 'EV-NOW',
+            name: 'Now',
+            venue: 'Hall',
+            category: 'concert' as const,
+            dateTime: new Date('2026-12-20T10:00:00.000Z'),
+          },
+        },
+      ],
+      [
+        'bk-ahead',
+        {
+          id: 'bk-ahead',
+          userId: 'user-1',
+          eventId: 'evt-ahead',
+          tickets: 1,
+          unitPrice: 100,
+          totalPrice: 100,
+          status: 'confirmed' as const,
+          bookedAt: new Date('2026-12-19T10:00:00.000Z'),
+          cancelledAt: null,
+          event: {
+            id: 'evt-ahead',
+            code: 'EV-AHEAD',
+            name: 'Ahead',
+            venue: 'Hall',
+            category: 'concert' as const,
+            dateTime: new Date('2026-12-20T10:00:01.000Z'),
+          },
+        },
+      ],
+    ]);
+
     const fakeRunner: TransactionRunner = {
       async run(fn) {
         const tx: BookingTxRepository = {
           reserveEventSeats: () => Promise.resolve(null),
           findEventForFailureReason: () => Promise.resolve(null),
           createBooking: () => Promise.reject(new Error('not used')),
+          findBookingWithEvent: (id) => Promise.resolve(bookings.get(id) ?? null),
+          markCancelledIfConfirmed: (id) => Promise.resolve(bookings.has(id) ? 1 : 0),
+          addAvailableSeats: () => Promise.resolve(),
         };
         return fn(tx);
       },

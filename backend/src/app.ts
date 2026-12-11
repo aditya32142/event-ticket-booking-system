@@ -14,7 +14,7 @@ import { AuthController } from './modules/auth/authController.js';
 import { createAuthRouter } from './modules/auth/authRouter.js';
 import { AuthService } from './modules/auth/authService.js';
 import { PrismaUserRepository } from './modules/auth/userRepository.js';
-import { createBookingsRouterStub } from './modules/bookings/bookingsRouter.js';
+import { createBookingsRouter } from './modules/bookings/bookingsRouter.js';
 import { BookingController } from './modules/bookings/bookingController.js';
 import { PrismaTransactionRunner } from './modules/bookings/bookingRepository.js';
 import { BookingService } from './modules/bookings/bookingService.js';
@@ -110,7 +110,7 @@ export function createApp(deps: AppDependencies): Express {
 
     app.use('/api/auth', createAuthRouter(authController));
     app.use('/api/events', createEventsRouter(authenticate, eventController, bookingController));
-    app.use('/api/bookings', createBookingsRouterStub(authenticate));
+    app.use('/api/bookings', createBookingsRouter(authenticate, bookingController));
   }
 
   app.use(notFoundHandler);

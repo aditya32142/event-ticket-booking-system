@@ -308,6 +308,9 @@ describe('Book Tickets API (BK-01, BK-02, BK-04 to BK-10, BK-13 to BK-17)', () =
             },
             findEventForFailureReason: () => Promise.resolve(null),
             createBooking: () => Promise.reject(new Error('Simulated booking write failure')),
+            findBookingWithEvent: () => Promise.resolve(null),
+            markCancelledIfConfirmed: () => Promise.resolve(0),
+            addAvailableSeats: () => Promise.resolve(),
           };
           return fn(repo);
         });

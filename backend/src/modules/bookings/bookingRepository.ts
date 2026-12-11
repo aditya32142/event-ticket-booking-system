@@ -3,6 +3,7 @@ import type { EventCategoryDto } from '../events/eventService.js';
 import type {
   BookingStatusDto,
   BookingTxRepository,
+  PersistedBookingWithEvent,
   ReservedEventRow,
   TransactionRunner,
 } from './bookingService.js';
@@ -105,6 +106,50 @@ class PrismaBookingTxRepository implements BookingTxRepository {
       bookedAt: created.bookedAt,
       cancelledAt: created.cancelledAt,
     };
+  }
+
+  async findBookingWithEvent(bookingId: string): Promise<PersistedBookingWithEvent | null> {
+    const row = await this.tx.booking.findUnique({
+      where: { id: bookingId },
+      include: { event: true },
+    });
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      userId: row.userId,
+      eventId: row.eventId,
+      tickets: row.tickets,
+      unitPrice: Number(row.unitPrice.toString()),
+      totalPrice: Number(row.totalPrice.toString()),
+      status: row.status === 'CANCELLED' ? 'cancelled' : 'confirmed',
+      bookedAt: row.bookedAt,
+      cancelledAt: row.cancelledAt,
+      event: {
+        id: row.event.id,
+        code: row.event.code,
+        name: row.event.name,
+        venue: row.event.venue,
+        category: ENUM_TO_CATEGORY[row.event.category],
+        dateTime: row.event.dateTime,
+      },
+    };
+  }
+
+  async markCancelledIfConfirmed(bookingId: string, cancelledAt: Date): Promise<number> {
+    const updated = await this.tx.booking.updateMany({
+      where: { id: bookingId, status: 'CONFIRMED' },
+      data: { status: 'CANCELLED', cancelledAt },
+    });
+    return updated.count;
+  }
+
+  async addAvailableSeats(eventId: string, tickets: number): Promise<void> {
+    await this.tx.event.update({
+      where: { id: eventId },
+      data: { seatsAvailable: { increment: tickets } },
+    });
   }
 }
 
