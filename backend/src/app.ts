@@ -9,7 +9,11 @@ import { systemClock } from './domain/clock.js';
 import type { Env } from './config/env.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-import { createAuthRouterStub } from './modules/auth/authRouter.js';
+import { AuthController } from './modules/auth/authController.js';
+import { createAuthRouter } from './modules/auth/authRouter.js';
+import { AuthService } from './modules/auth/authService.js';
+import { PrismaUserRepository } from './modules/auth/userRepository.js';
+import { createTokenService } from './services/tokenService.js';
 
 export interface AppDependencies {
   env: Env;
@@ -83,7 +87,11 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   if (deps.prisma) {
-    app.use('/api/auth', createAuthRouterStub());
+    const tokenService = createTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN);
+    const userRepo = new PrismaUserRepository(deps.prisma);
+    const authService = new AuthService(userRepo, tokenService);
+    const authController = new AuthController(authService);
+    app.use('/api/auth', createAuthRouter(authController));
   }
 
   app.use(notFoundHandler);

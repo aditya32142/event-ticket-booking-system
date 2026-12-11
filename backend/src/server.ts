@@ -8,6 +8,7 @@ const db = createPrismaConnection(env.DATABASE_URL);
 
 const app = createApp({
   env,
+  prisma: db.prisma,
   checkReadiness: async () => {
     try {
       await db.prisma.$queryRaw`SELECT 1`;
