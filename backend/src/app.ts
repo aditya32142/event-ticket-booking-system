@@ -1,6 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import pino from 'pino';
+import { pinoHttp } from 'pino-http';
 import type { Clock } from './domain/clock.js';
+import { systemClock } from './domain/clock.js';
 import type { Env } from './config/env.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export interface AppDependencies {
   env: Env;
@@ -9,8 +16,71 @@ export interface AppDependencies {
 }
 
 /**
- * Express application factory. Stub intentionally returns an empty app until GREEN step.
+ * Builds the Express application with global middleware, routes, and central error handling.
  */
-export function createApp(_deps: AppDependencies): Express {
-  return express();
+export function createApp(deps: AppDependencies): Express {
+  const { env, checkReadiness } = deps;
+  // Clock is wired into feature routers starting in Slice S2.
+  void (deps.clock ?? systemClock);
+
+  const app = express();
+
+  const logger = pino({
+    level: env.LOG_LEVEL,
+    redact: ['req.headers.authorization'],
+  });
+
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => {
+        const headerId = req.headers['x-request-id'];
+        return typeof headerId === 'string' && headerId.length > 0 ? headerId : randomUUID();
+      },
+    }),
+  );
+
+  app.use(helmet());
+
+  const allowedOrigins = env.CORS_ORIGIN.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origin not allowed by CORS'));
+      },
+      credentials: false,
+    }),
+  );
+
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ data: { status: 'ok' } });
+  });
+
+  app.get('/api/health/ready', async (_req, res) => {
+    const isReady = checkReadiness ? await checkReadiness() : true;
+    if (!isReady) {
+      res.status(503).json({
+        error: {
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'Database connection is not ready',
+        },
+      });
+      return;
+    }
+    res.status(200).json({ data: { status: 'ready' } });
+  });
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
 }

@@ -20,12 +20,12 @@ describe('Health and skeleton routes (AUTHZ-11)', () => {
   });
 
   it('GET /api/health/ready returns 200 when ready and 503 when check fails', async () => {
-    const okApp = createApp({ env: testEnv, checkReadiness: async () => true });
+    const okApp = createApp({ env: testEnv, checkReadiness: () => Promise.resolve(true) });
     const okRes = await request(okApp).get('/api/health/ready');
     expect(okRes.status).toBe(200);
     expect(okRes.body).toEqual({ data: { status: 'ready' } });
 
-    const downApp = createApp({ env: testEnv, checkReadiness: async () => false });
+    const downApp = createApp({ env: testEnv, checkReadiness: () => Promise.resolve(false) });
     const downRes = await request(downApp).get('/api/health/ready');
     expect(downRes.status).toBe(503);
     expect(downRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
