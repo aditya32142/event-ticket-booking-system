@@ -38,13 +38,26 @@ describe('Auth flow, session guard, and role navigation (UI-04, UI-05, UI-17)', 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
     unmount();
 
-    // Stored valid session preserved on reload
+    // Stored valid session preserved on reload (must send Authorization header on initial mount!)
+    const storedToken = makeFakeJwt({ sub: userAsha.id, role: 'user' });
+    server.use(
+      http.get(`${API_BASE_URL}/events`, ({ request }) => {
+        if (request.headers.get('authorization') !== `Bearer ${storedToken}`) {
+          return HttpResponse.json(
+            { error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } },
+            { status: 401 },
+          );
+        }
+        return HttpResponse.json({ data: [] });
+      }),
+    );
     window.localStorage.setItem(
       'eventix_session',
-      JSON.stringify({ token: makeFakeJwt({ sub: userAsha.id, role: 'user' }), user: userAsha }),
+      JSON.stringify({ token: storedToken, user: userAsha }),
     );
     const second = renderWithProviders(<AppRoutes />, { initialEntries: ['/'] });
     expect(await screen.findByText('Asha')).toBeInTheDocument();
+    expect(await screen.findByText(/no events available/i)).toBeInTheDocument();
 
     // Logout clears token & cache
     await user.click(screen.getByRole('button', { name: /logout/i }));

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getBookability } from './bookability';
 import { calculateExactTotal, formatInr } from './money';
 import { formatLocalDateTime } from './dates';
-import { validateAddSeats, validateRegisterForm } from './validators';
+import { validateAddSeats, validateEventForm, validateRegisterForm } from './validators';
 
 describe('Frontend domain helpers (pure unit checks)', () => {
   it('getBookability checks started before sold-out and respects exact boundary', () => {
@@ -41,5 +41,21 @@ describe('Frontend domain helpers (pure unit checks)', () => {
     expect(validateAddSeats('0')).not.toBeNull();
     expect(validateAddSeats('1.5')).not.toBeNull();
     expect(validateAddSeats('50')).toBeNull();
+  });
+
+  it('validateEventForm rejects past event date and time', () => {
+    const errors = validateEventForm(
+      {
+        code: 'EV-PAST',
+        name: 'Old Concert',
+        venue: 'Old Hall',
+        category: 'concert',
+        dateTimeLocal: '2020-01-01T10:00',
+        ticketPrice: '100',
+        seatsAvailable: '10',
+      },
+      true,
+    );
+    expect(errors.dateTimeLocal).toMatch(/future/i);
   });
 });

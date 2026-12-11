@@ -143,4 +143,17 @@ describe('Events Create & List API (EVT-01 to EVT-05, EVT-11 to EVT-13)', () => 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ data: [] });
   });
+
+  it('EVT-PAST: rejects creating an event with dateTime in the past (400 VALIDATION_ERROR)', async () => {
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ...baseEvent, code: 'EV-OLD', dateTime: futureIso(-1) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: 'dateTime' })]),
+    );
+  });
 });
