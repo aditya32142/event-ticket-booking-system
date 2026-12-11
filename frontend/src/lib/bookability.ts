@@ -1,9 +1,18 @@
 export type BookabilityState = 'available' | 'sold-out' | 'started';
 
 /**
- * Determines bookability state matching server precedence: started first, then sold-out.
- * Stub throws until GREEN implementation.
+ * Computes event bookability using the exact same precedence as the backend:
+ * started (dateTime <= now) overrides sold-out (seatsAvailable === 0).
  */
-export function getBookability(_event: { dateTime: string; seatsAvailable: number }, _now: Date): BookabilityState {
-  throw new Error('getBookability not implemented');
+export function getBookability(
+  event: { dateTime: string; seatsAvailable: number },
+  now: Date,
+): BookabilityState {
+  if (new Date(event.dateTime).getTime() <= now.getTime()) {
+    return 'started';
+  }
+  if (event.seatsAvailable <= 0) {
+    return 'sold-out';
+  }
+  return 'available';
 }

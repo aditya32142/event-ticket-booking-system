@@ -1,11 +1,28 @@
+const inrFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 /**
- * Computes exact total in decimal currency using integer paise arithmetic.
- * Stub throws until GREEN implementation.
+ * Computes exact total price in integer paise so 19.99 * 3 evaluates to 59.97.
  */
-export function calculateExactTotal(_unitPrice: number, _tickets: number): number {
-  throw new Error('calculateExactTotal not implemented');
+export function calculateExactTotal(unitPrice: number, tickets: number): number {
+  const paise = Math.round(unitPrice * 100);
+  return (paise * tickets) / 100;
 }
 
-export function formatInr(_amount: number): string {
-  throw new Error('formatInr not implemented');
+/**
+ * Formats an amount in INR using Indian digit grouping (Q-10).
+ */
+export function formatInr(amount: number): string {
+  if (amount === 0) {
+    return 'Free';
+  }
+  return inrFormatter.format(amount);
+}
+
+export function formatInrNumeric(amount: number): string {
+  return inrFormatter.format(amount);
 }
