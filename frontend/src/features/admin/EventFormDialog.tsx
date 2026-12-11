@@ -9,6 +9,7 @@ import { Modal } from '../../components/Modal';
 import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
 import { toDateTimeLocalValue } from '../../lib/dates';
+import { getEventMedia } from '../../lib/eventMedia';
 import { validateEventForm, type FieldErrors } from '../../lib/validators';
 
 interface EventFormDialogProps {
@@ -106,8 +107,23 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
     mutation.mutate();
   }
 
+  const previewMedia = getEventMedia({ code, name: name || 'Event preview', category });
+
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <div className={`relative h-24 w-full overflow-hidden rounded-xl bg-gradient-to-br ${previewMedia.gradient}`}>
+        <img
+          src={previewMedia.src}
+          alt=""
+          className="h-full w-full object-cover opacity-85"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/35 to-transparent flex items-end p-3">
+          <span className="text-xs font-semibold text-white">
+            Listing Theme Preview · <span className="capitalize">{category}</span>
+          </span>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           label="Event code"

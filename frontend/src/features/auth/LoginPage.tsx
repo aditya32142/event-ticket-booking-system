@@ -6,6 +6,7 @@ import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { validateLoginForm, type FieldErrors } from '../../lib/validators';
 import { useAuth } from './AuthContext';
+import { AuthShell } from './AuthShell';
 
 export function LoginPage() {
   const { setSession, sessionExpired, clearSessionExpired } = useAuth();
@@ -43,61 +44,65 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm border border-slate-200">
-        <div className="mb-6 text-center">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-indigo-600 bg-indigo-50 text-indigo-600 mb-3">
-            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4V8z" />
-            </svg>
-          </span>
-          <h1 className="text-2xl font-bold text-slate-900">Sign in to Eventix</h1>
-          <p className="mt-1 text-sm text-slate-600">Book upcoming concerts, conferences, sports, and theatre</p>
-        </div>
-
-        {sessionExpired && (
-          <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-            Your session expired. Please sign in again.
-          </div>
-        )}
-
-        {formError && (
-          <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
-            {formError}
-          </div>
-        )}
-
-        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
-          <Input
-            label="Email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={fieldErrors.email}
-            placeholder="asha@example.com"
-          />
-          <Input
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            error={fieldErrors.password}
-            placeholder="••••••••"
-          />
-          <Button type="submit" fullWidth disabled={submitting}>
-            {submitting ? 'Signing in...' : 'Sign In'}
-          </Button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-600">
-          Don&apos;t have an account?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-700">
-            Create an account
-          </Link>
+    <AuthShell>
+      <div className="mb-6">
+        <span className="inline-flex rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-violet-700 mb-3">
+          Welcome Back
+        </span>
+        <h1 className="text-2xl font-extrabold text-slate-900">Sign in to Eventix</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Access your live events, passes, and bookings portal.
         </p>
       </div>
-    </div>
+
+      {sessionExpired && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+        >
+          Your session expired. Please sign in again.
+        </div>
+      )}
+
+      {formError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+        >
+          {formError}
+        </div>
+      )}
+
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
+        <Input
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={fieldErrors.email}
+          placeholder="asha@example.com"
+        />
+        <Input
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          error={fieldErrors.password}
+          placeholder="••••••••"
+        />
+        <Button type="submit" fullWidth disabled={submitting} className="mt-1">
+          {submitting ? 'Signing in...' : 'Sign In'}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-slate-600">
+        Don&apos;t have an account?{' '}
+        <Link to="/register" className="font-semibold text-violet-700 hover:text-violet-800">
+          Create an account
+        </Link>
+      </p>
+    </AuthShell>
   );
 }
