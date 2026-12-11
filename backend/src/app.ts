@@ -15,6 +15,7 @@ import { createAuthRouter } from './modules/auth/authRouter.js';
 import { AuthService } from './modules/auth/authService.js';
 import { PrismaUserRepository } from './modules/auth/userRepository.js';
 import { createBookingsRouterStub } from './modules/bookings/bookingsRouter.js';
+import type { BookingService } from './modules/bookings/bookingService.js';
 import { EventController } from './modules/events/eventController.js';
 import { PrismaEventRepository } from './modules/events/eventRepository.js';
 import { EventService } from './modules/events/eventService.js';
@@ -26,6 +27,7 @@ export interface AppDependencies {
   prisma?: PrismaClient;
   clock?: Clock;
   checkReadiness?: () => Promise<boolean>;
+  bookingServiceOverride?: BookingService;
 }
 
 /**
