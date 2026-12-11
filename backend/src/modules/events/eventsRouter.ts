@@ -1,19 +1,22 @@
 import { Router, type RequestHandler } from 'express';
 import { authorize } from '../../middleware/auth.js';
+import { validateBody } from '../../middleware/validate.js';
+import type { EventController } from './eventController.js';
+import { createEventSchema } from './eventSchemas.js';
 
 /**
- * Events router stub wired with auth middleware for Slice S3; returns 501 until S4-S7.
+ * Mounts /api/events endpoints with JWT authentication and admin role guards.
+ * Search, update, delete, book, and add-seats remain stubbed until Slices S5-S7.
  */
-export function createEventsRouterStub(authenticate: RequestHandler): Router {
+export function createEventsRouter(
+  authenticate: RequestHandler,
+  controller: EventController,
+): Router {
   const router = Router();
   router.use(authenticate);
 
-  router.post('/', authorize('admin'), (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'Create event stub' } });
-  });
-  router.get('/', (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'List events stub' } });
-  });
+  router.post('/', authorize('admin'), validateBody(createEventSchema), controller.create);
+  router.get('/', controller.listUpcoming);
   router.get('/search', (_req, res) => {
     res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'Search events stub' } });
   });

@@ -126,12 +126,13 @@ describe('Events Create & List API (EVT-01 to EVT-05, EVT-11 to EVT-13)', () => 
       .set('Authorization', `Bearer ${userToken}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.map((e: { code: string }) => e.code)).toEqual([
+    const items = res.body.data as Array<{ code: string; seatsAvailable: number }>;
+    expect(items.map((e) => e.code)).toEqual([
       'E-LAST',
       'E-SOLD',
       'E-OPEN',
     ]);
-    expect(res.body.data[1].seatsAvailable).toBe(0);
+    expect(items[1]?.seatsAvailable).toBe(0);
   });
 
   it('EVT-13: returns 200 with empty array when no upcoming events exist', async () => {

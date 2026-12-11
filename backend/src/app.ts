@@ -15,7 +15,10 @@ import { createAuthRouter } from './modules/auth/authRouter.js';
 import { AuthService } from './modules/auth/authService.js';
 import { PrismaUserRepository } from './modules/auth/userRepository.js';
 import { createBookingsRouterStub } from './modules/bookings/bookingsRouter.js';
-import { createEventsRouterStub } from './modules/events/eventsRouter.js';
+import { EventController } from './modules/events/eventController.js';
+import { PrismaEventRepository } from './modules/events/eventRepository.js';
+import { EventService } from './modules/events/eventService.js';
+import { createEventsRouter } from './modules/events/eventsRouter.js';
 import { createTokenService } from './services/tokenService.js';
 
 export interface AppDependencies {
@@ -30,8 +33,7 @@ export interface AppDependencies {
  */
 export function createApp(deps: AppDependencies): Express {
   const { env, checkReadiness } = deps;
-  // Clock is wired into feature routers starting in Slice S2.
-  void (deps.clock ?? systemClock);
+  const clock = deps.clock ?? systemClock;
 
   const app = express();
 
@@ -95,8 +97,12 @@ export function createApp(deps: AppDependencies): Express {
     const userRepo = new PrismaUserRepository(deps.prisma);
     const authService = new AuthService(userRepo, tokenService);
     const authController = new AuthController(authService);
+    const eventRepo = new PrismaEventRepository(deps.prisma);
+    const eventService = new EventService(eventRepo, clock);
+    const eventController = new EventController(eventService);
+
     app.use('/api/auth', createAuthRouter(authController));
-    app.use('/api/events', createEventsRouterStub(authenticate));
+    app.use('/api/events', createEventsRouter(authenticate, eventController));
     app.use('/api/bookings', createBookingsRouterStub(authenticate));
   }
 
