@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import jwt from 'jsonwebtoken';
 import { createTokenService } from '../../src/services/tokenService.js';
 import { UnauthenticatedError } from '../../src/domain/errors.js';
 
@@ -44,5 +45,11 @@ describe('TokenService (AUTH-14)', () => {
     } catch (err) {
       expect((err as UnauthenticatedError).code).toBe('UNAUTHENTICATED');
     }
+
+    const badRoleToken = jwt.sign({ role: 'superadmin' }, SECRET, { subject: 'u1' });
+    expect(() => serviceA.verify(badRoleToken)).toThrow(UnauthenticatedError);
+
+    const stringPayloadToken = jwt.sign('plain-string', SECRET);
+    expect(() => serviceA.verify(stringPayloadToken)).toThrow(UnauthenticatedError);
   });
 });

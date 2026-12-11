@@ -18,6 +18,9 @@ export default defineConfig({
         'src/services/**/*.ts': {
           lines: 90,
         },
+        'src/modules/**/*Service.ts': {
+          lines: 90,
+        },
         'src/domain/**/*.ts': {
           lines: 90,
         },
