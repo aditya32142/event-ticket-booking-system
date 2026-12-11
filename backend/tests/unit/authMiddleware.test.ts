@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { NextFunction, Request, Response } from 'express';
 import { authorize, type AuthenticatedUser } from '../../src/middleware/auth.js';
 import { ForbiddenError, UnauthenticatedError } from '../../src/domain/errors.js';
@@ -7,11 +7,16 @@ function runAuthorize(user: AuthenticatedUser | undefined, ...roles: Array<'user
   const middleware = authorize(...roles);
   const req = {} as Request;
   const res = { locals: user ? { user } : {} } as unknown as Response;
-  const next = vi.fn<NextFunction>();
+  let nextCalled = false;
+  let capturedErr: unknown;
+  const next: NextFunction = (err?: unknown) => {
+    nextCalled = true;
+    capturedErr = err;
+  };
 
   try {
     middleware(req, res, next);
-    return { nextCalled: next.mock.calls.length > 0, err: next.mock.calls[0]?.[0] };
+    return { nextCalled, err: capturedErr };
   } catch (err) {
     return { nextCalled: false, err };
   }
