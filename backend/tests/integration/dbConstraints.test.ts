@@ -1,12 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { createTestPgPool } from '../helpers/testDb.js';
+import { createTestPgPool, truncateAllTables } from '../helpers/testDb.js';
 
 const pool = createTestPgPool();
-
-async function truncateAll(): Promise<void> {
-  await pool.query('TRUNCATE TABLE bookings, events, users RESTART IDENTITY CASCADE');
-}
 
 async function seedUserAndEvent(overrides?: { seatsAvailable?: number; totalSeats?: number }) {
   const userId = randomUUID();
@@ -31,11 +27,7 @@ async function seedUserAndEvent(overrides?: { seatsAvailable?: number; totalSeat
 
 describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
   beforeEach(async () => {
-    try {
-      await truncateAll();
-    } catch {
-      // Allow individual tests to fail with meaningful DB schema errors in RED phase.
-    }
+    await truncateAllTables(pool);
   });
 
   afterAll(async () => {
