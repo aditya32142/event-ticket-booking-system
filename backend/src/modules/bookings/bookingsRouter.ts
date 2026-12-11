@@ -5,7 +5,6 @@ import { bookingIdParamSchema } from './bookingSchemas.js';
 
 /**
  * Mounts /api/bookings endpoints with JWT authentication.
- * GET /me remains stubbed until Slice S9.
  */
 export function createBookingsRouter(
   authenticate: RequestHandler,
@@ -14,9 +13,7 @@ export function createBookingsRouter(
   const router = Router();
   router.use(authenticate);
 
-  router.get('/me', (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'My bookings stub' } });
-  });
+  router.get('/me', controller.listMine);
   router.post('/:id/cancel', validateParams(bookingIdParamSchema), controller.cancel);
 
   return router;

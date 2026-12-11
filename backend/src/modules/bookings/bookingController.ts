@@ -25,4 +25,10 @@ export class BookingController {
     const cancelled = await this.bookingService.cancel(user.id, bookingId);
     res.status(200).json({ data: cancelled });
   };
+
+  listMine = async (_req: Request, res: Response): Promise<void> => {
+    const user = res.locals.user as AuthenticatedUser;
+    const bookings = await this.bookingService.listMyBookings(user.id);
+    res.status(200).json({ data: bookings });
+  };
 }

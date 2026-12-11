@@ -1,6 +1,7 @@
 import type { EventCategory, Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import type { EventCategoryDto } from '../events/eventService.js';
 import type {
+  BookingQueryRepository,
   BookingStatusDto,
   BookingTxRepository,
   PersistedBookingWithEvent,
@@ -25,6 +26,46 @@ const ENUM_TO_CATEGORY: Record<EventCategory, EventCategoryDto> = {
   SPORTS: 'sports',
   THEATRE: 'theatre',
 };
+
+function mapBookingWithEventRow(row: {
+  id: string;
+  userId: string;
+  eventId: string;
+  tickets: number;
+  unitPrice: { toString(): string };
+  totalPrice: { toString(): string };
+  status: 'CONFIRMED' | 'CANCELLED';
+  bookedAt: Date;
+  cancelledAt: Date | null;
+  event: {
+    id: string;
+    code: string;
+    name: string;
+    venue: string;
+    category: EventCategory;
+    dateTime: Date;
+  };
+}): PersistedBookingWithEvent {
+  return {
+    id: row.id,
+    userId: row.userId,
+    eventId: row.eventId,
+    tickets: row.tickets,
+    unitPrice: Number(row.unitPrice.toString()),
+    totalPrice: Number(row.totalPrice.toString()),
+    status: row.status === 'CANCELLED' ? 'cancelled' : 'confirmed',
+    bookedAt: row.bookedAt,
+    cancelledAt: row.cancelledAt,
+    event: {
+      id: row.event.id,
+      code: row.event.code,
+      name: row.event.name,
+      venue: row.event.venue,
+      category: ENUM_TO_CATEGORY[row.event.category],
+      dateTime: row.event.dateTime,
+    },
+  };
+}
 
 class PrismaBookingTxRepository implements BookingTxRepository {
   constructor(private readonly tx: Prisma.TransactionClient) {}
@@ -113,28 +154,7 @@ class PrismaBookingTxRepository implements BookingTxRepository {
       where: { id: bookingId },
       include: { event: true },
     });
-    if (!row) {
-      return null;
-    }
-    return {
-      id: row.id,
-      userId: row.userId,
-      eventId: row.eventId,
-      tickets: row.tickets,
-      unitPrice: Number(row.unitPrice.toString()),
-      totalPrice: Number(row.totalPrice.toString()),
-      status: row.status === 'CANCELLED' ? 'cancelled' : 'confirmed',
-      bookedAt: row.bookedAt,
-      cancelledAt: row.cancelledAt,
-      event: {
-        id: row.event.id,
-        code: row.event.code,
-        name: row.event.name,
-        venue: row.event.venue,
-        category: ENUM_TO_CATEGORY[row.event.category],
-        dateTime: row.event.dateTime,
-      },
-    };
+    return row ? mapBookingWithEventRow(row) : null;
   }
 
   async markCancelledIfConfirmed(bookingId: string, cancelledAt: Date): Promise<number> {
@@ -168,5 +188,21 @@ export class PrismaTransactionRunner implements TransactionRunner {
         timeout: 10_000,
       },
     );
+  }
+}
+
+/**
+ * Read-only query repository for caller booking history.
+ */
+export class PrismaBookingQueryRepository implements BookingQueryRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async listByUser(userId: string): Promise<PersistedBookingWithEvent[]> {
+    const rows = await this.prisma.booking.findMany({
+      where: { userId },
+      include: { event: true },
+      orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
+    });
+    return rows.map(mapBookingWithEventRow);
   }
 }

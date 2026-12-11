@@ -91,14 +91,25 @@ export interface TransactionRunner {
   run<T>(fn: (tx: BookingTxRepository) => Promise<T>): Promise<T>;
 }
 
+export interface BookingQueryRepository {
+  listByUser(userId: string): Promise<PersistedBookingWithEvent[]>;
+}
+
 /**
- * Coordinates transactional ticket booking with atomic seat reservation and price snapshots.
+ * Coordinates transactional ticket booking, cancellation, and user booking history.
  */
 export class BookingService {
   constructor(
     private readonly txRunner: TransactionRunner,
     private readonly clock: Clock,
+    private readonly queryRepo?: BookingQueryRepository,
   ) {}
+
+  async listMyBookings(userId: string): Promise<BookingDTO[]> {
+    const now = this.clock.now();
+    const rows = this.queryRepo ? await this.queryRepo.listByUser(userId) : [];
+    return rows.map((row) => toBookingDto(row, now));
+  }
 
   async book(userId: string, eventId: string, tickets: number): Promise<BookingDTO> {
     const now = this.clock.now();
