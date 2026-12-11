@@ -1,6 +1,8 @@
 import { Router, type RequestHandler } from 'express';
 import { authorize } from '../../middleware/auth.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
+import type { BookingController } from '../bookings/bookingController.js';
+import { bookTicketsSchema } from '../bookings/bookingSchemas.js';
 import type { EventController } from './eventController.js';
 import {
   addSeatsSchema,
@@ -12,11 +14,11 @@ import {
 
 /**
  * Mounts /api/events endpoints with JWT authentication and admin role guards.
- * Book remains stubbed until Slice S7.
  */
 export function createEventsRouter(
   authenticate: RequestHandler,
   controller: EventController,
+  bookingController: BookingController,
 ): Router {
   const router = Router();
   router.use(authenticate);
@@ -37,9 +39,12 @@ export function createEventsRouter(
     validateParams(eventIdParamSchema),
     controller.remove,
   );
-  router.post('/:id/book', (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'Book event stub' } });
-  });
+  router.post(
+    '/:id/book',
+    validateParams(eventIdParamSchema),
+    validateBody(bookTicketsSchema),
+    bookingController.book,
+  );
   router.post(
     '/:id/add-seats',
     authorize('admin'),

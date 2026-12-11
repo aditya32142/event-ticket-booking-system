@@ -6,7 +6,8 @@ import type { ZodTypeAny } from 'zod';
  */
 export function validateBody(schema: ZodTypeAny): RequestHandler {
   return (req, res, next) => {
-    const parsed: unknown = schema.parse(req.body ?? {});
+    const raw: unknown = req.body === undefined ? {} : req.body;
+    const parsed: unknown = schema.parse(raw);
     res.locals.body = parsed;
     next();
   };

@@ -1,0 +1,127 @@
+import type { EventCategory, Prisma, PrismaClient } from '../../generated/prisma/client.js';
+import type { EventCategoryDto } from '../events/eventService.js';
+import type {
+  BookingStatusDto,
+  BookingTxRepository,
+  ReservedEventRow,
+  TransactionRunner,
+} from './bookingService.js';
+
+interface RawReservedEvent {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  dateTime: Date;
+  ticketPrice: { toString(): string };
+  seatsAvailable: number;
+}
+
+const ENUM_TO_CATEGORY: Record<EventCategory, EventCategoryDto> = {
+  CONCERT: 'concert',
+  CONFERENCE: 'conference',
+  SPORTS: 'sports',
+  THEATRE: 'theatre',
+};
+
+class PrismaBookingTxRepository implements BookingTxRepository {
+  constructor(private readonly tx: Prisma.TransactionClient) {}
+
+  async reserveEventSeats(
+    eventId: string,
+    tickets: number,
+    now: Date,
+  ): Promise<ReservedEventRow | null> {
+    // Single atomic conditional UPDATE prevents overselling and captures the price snapshot (D-02, R1, R7).
+    const rows = await this.tx.$queryRaw<RawReservedEvent[]>`
+      UPDATE "events"
+      SET "seatsAvailable" = "seatsAvailable" - ${tickets}, "updatedAt" = NOW()
+      WHERE "id" = ${eventId}::uuid
+        AND "seatsAvailable" >= ${tickets}
+        AND "dateTime" > ${now}
+      RETURNING "id", "code", "name", "venue", "category", "dateTime", "ticketPrice", "seatsAvailable"
+    `;
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      venue: row.venue,
+      category: ENUM_TO_CATEGORY[row.category],
+      dateTime: row.dateTime,
+      ticketPrice: Number(row.ticketPrice.toString()),
+      seatsAvailable: row.seatsAvailable,
+    };
+  }
+
+  async findEventForFailureReason(
+    eventId: string,
+  ): Promise<{ id: string; dateTime: Date; seatsAvailable: number } | null> {
+    return this.tx.event.findUnique({
+      where: { id: eventId },
+      select: { id: true, dateTime: true, seatsAvailable: true },
+    });
+  }
+
+  async createBooking(input: {
+    userId: string;
+    eventId: string;
+    tickets: number;
+    unitPrice: number;
+    totalPrice: number;
+    bookedAt: Date;
+  }): Promise<{
+    id: string;
+    eventId: string;
+    tickets: number;
+    unitPrice: number;
+    totalPrice: number;
+    status: BookingStatusDto;
+    bookedAt: Date;
+    cancelledAt: Date | null;
+  }> {
+    const created = await this.tx.booking.create({
+      data: {
+        userId: input.userId,
+        eventId: input.eventId,
+        tickets: input.tickets,
+        unitPrice: input.unitPrice.toFixed(2),
+        totalPrice: input.totalPrice.toFixed(2),
+        status: 'CONFIRMED',
+        bookedAt: input.bookedAt,
+      },
+    });
+    return {
+      id: created.id,
+      eventId: created.eventId,
+      tickets: created.tickets,
+      unitPrice: Number(created.unitPrice.toString()),
+      totalPrice: Number(created.totalPrice.toString()),
+      status: 'confirmed',
+      bookedAt: created.bookedAt,
+      cancelledAt: created.cancelledAt,
+    };
+  }
+}
+
+/**
+ * Wraps booking operations in a PostgreSQL transaction with generous wait timeout
+ * so 100+ concurrent requests serialize cleanly behind row locks without P2028 errors.
+ */
+export class PrismaTransactionRunner implements TransactionRunner {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  run<T>(fn: (tx: BookingTxRepository) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(
+      (tx) => fn(new PrismaBookingTxRepository(tx)),
+      {
+        maxWait: 15_000,
+        timeout: 10_000,
+      },
+    );
+  }
+}

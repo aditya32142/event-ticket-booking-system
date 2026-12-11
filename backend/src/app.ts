@@ -15,7 +15,9 @@ import { createAuthRouter } from './modules/auth/authRouter.js';
 import { AuthService } from './modules/auth/authService.js';
 import { PrismaUserRepository } from './modules/auth/userRepository.js';
 import { createBookingsRouterStub } from './modules/bookings/bookingsRouter.js';
-import type { BookingService } from './modules/bookings/bookingService.js';
+import { BookingController } from './modules/bookings/bookingController.js';
+import { PrismaTransactionRunner } from './modules/bookings/bookingRepository.js';
+import { BookingService } from './modules/bookings/bookingService.js';
 import { EventController } from './modules/events/eventController.js';
 import { PrismaEventRepository } from './modules/events/eventRepository.js';
 import { EventService } from './modules/events/eventService.js';
@@ -102,9 +104,12 @@ export function createApp(deps: AppDependencies): Express {
     const eventRepo = new PrismaEventRepository(deps.prisma);
     const eventService = new EventService(eventRepo, clock);
     const eventController = new EventController(eventService);
+    const txRunner = new PrismaTransactionRunner(deps.prisma);
+    const bookingService = deps.bookingServiceOverride ?? new BookingService(txRunner, clock);
+    const bookingController = new BookingController(bookingService);
 
     app.use('/api/auth', createAuthRouter(authController));
-    app.use('/api/events', createEventsRouter(authenticate, eventController));
+    app.use('/api/events', createEventsRouter(authenticate, eventController, bookingController));
     app.use('/api/bookings', createBookingsRouterStub(authenticate));
   }
 
