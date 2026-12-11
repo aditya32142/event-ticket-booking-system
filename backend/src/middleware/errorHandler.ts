@@ -1,19 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { getPrismaErrorCode } from '../db/prismaErrors.js';
 import { AppError, NotFoundError } from '../domain/errors.js';
-
-interface PrismaLikeError {
-  code?: string;
-  meta?: { target?: unknown };
-}
-
-function isPrismaLikeError(err: unknown): err is PrismaLikeError {
-  if (typeof err !== 'object' || err === null || !('code' in err)) {
-    return false;
-  }
-  const maybeCode = (err as { code?: unknown }).code;
-  return typeof maybeCode === 'string' && maybeCode.startsWith('P');
-}
 
 function isMalformedJsonError(err: unknown): boolean {
   return err instanceof SyntaxError && 'status' in err && err.status === 400;
@@ -67,8 +55,9 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
 
-  if (isPrismaLikeError(err)) {
-    if (err.code === 'P2002') {
+  const prismaCode = getPrismaErrorCode(err);
+  if (prismaCode !== null) {
+    if (prismaCode === 'P2002') {
       res.status(409).json({
         error: {
           code: 'CONFLICT',
@@ -77,7 +66,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
       });
       return;
     }
-    if (err.code === 'P2003') {
+    if (prismaCode === 'P2003') {
       res.status(409).json({
         error: {
           code: 'CONFLICT',
@@ -86,7 +75,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
       });
       return;
     }
-    if (err.code === 'P2025') {
+    if (prismaCode === 'P2025') {
       res.status(404).json({
         error: {
           code: 'NOT_FOUND',

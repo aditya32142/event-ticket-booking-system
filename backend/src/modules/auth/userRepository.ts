@@ -1,3 +1,4 @@
+import { getPrismaErrorCode } from '../../db/prismaErrors.js';
 import { ConflictError } from '../../domain/errors.js';
 import type { PrismaClient, User } from '../../generated/prisma/client.js';
 
@@ -34,7 +35,7 @@ export class PrismaUserRepository implements UserRepository {
         },
       });
     } catch (err) {
-      if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'P2002') {
+      if (getPrismaErrorCode(err) === 'P2002') {
         throw new ConflictError('EMAIL_TAKEN', 'An account with this email already exists');
       }
       throw err;
