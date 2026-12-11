@@ -102,7 +102,7 @@ Three labels are used throughout the document. **Mandatory** comes from the PDF.
 | ID | Requirement (from the PDF) | Responsibility | Depends on | Verified by |
 | --- | --- | --- | --- | --- |
 | BR-01 | Event codes are unique; adding or updating with an existing code is rejected with a clear error | Event service plus unique index | DB-04 | EVT-02 to EVT-04, EVT-17 |
-| BR-02 | Ticket count is a whole number, at least 1, at most the seats available; invalid requests are rejected clearly and seats do not change | Booking service validation, conditional update | BE-09 | BK-04 to BK-09, CON-01 |
+| BR-02 | Ticket count is a whole number, at least 1, at most the seats available; invalid requests are rejected clearly and seats do not change (including under 100-request concurrency for 1 remaining seat) | Booking service validation, conditional update | BE-09 | BK-04 to BK-09, CON-01, CON-09 |
 | BR-03 | An event whose date and time have passed cannot be booked | Booking service with an injected clock | BE-09 | BK-10 to BK-12 |
 | BR-04 | Every booking records user, event, tickets, total price (price at booking time times tickets), booking time and status | Booking service, money helper | DB-03 | BK-01 to BK-03, EVT-19 |
 | BR-05 | Cancellation is allowed only before the event starts | Cancellation policy function | BE-12 | CAN-05, CAN-06 |
@@ -648,7 +648,7 @@ Overselling is prevented by making the seat check and the seat decrement one ato
 
 | # | Race | What goes wrong without protection | Prevention | Test |
 | --- | --- | --- | --- | --- |
-| R1 | Two bookings both read "1 seat left" | Both decrement; the event is oversold | Check and decrement are one conditional `UPDATE`; the row lock makes the second request re-check against the committed result | CON-01, CON-02 |
+| R1 | Two or 100 concurrent bookings read "1 seat left" | Multiple requests decrement; the event is oversold | Check and decrement are one conditional `UPDATE` inside a transaction; PostgreSQL's row lock makes waiting requests re-check against the committed result, while `pg.Pool` (`max: 25`, `connectionTimeoutMillis: 15000`) and Prisma `maxWait: 15000` prevent pool/lock timeouts | CON-01, CON-02, CON-09 |
 | R2 | Admin add-seats overlaps a booking | A read-modify-write with absolute numbers overwrites the other change | Only relative changes (`seats = seats + n`, `seats = seats - n`), never writing an absolute value | CON-04 |
 | R3 | Two cancels of one booking | Both see `confirmed`; seats are returned twice | Cancel claims the booking with a conditional update on `status = confirmed`; only the winner returns seats | CON-03 |
 | R4 | Failure between decrementing seats and writing the booking | Seats vanish with no booking, or a booking exists without seats | One transaction; any error rolls everything back | BK-17, CAN-10 |
@@ -669,6 +669,8 @@ Overselling is prevented by making the seat check and the seat decrement one ato
 | E. In-process mutex | A lock inside the Node process | Simple | Breaks with two instances or a restart | Rejected |
 
 Under PostgreSQL's default isolation level, a blocked `UPDATE` re-evaluates its `WHERE` condition against the newest committed version of the row once the lock is released. That behaviour is what turns approach A into a correct seat counter without any special isolation setting.
+
+To survive high-burst contention (such as 100 customers clicking Book simultaneously on a single remaining seat, `CON-09`) without hitting PostgreSQL's default `max_connections = 100` limit or Prisma `P2028` transaction-wait timeouts, `pg.Pool` is configured with `max: 25` and `connectionTimeoutMillis: 15000`, and interactive transactions use `maxWait: 15000` and `timeout: 10000`. Request 1 acquires the row lock, updates `seatsAvailable` from `1` to `0`, and commits `201`; the remaining 99 requests queue cleanly, re-evaluate `WHERE seatsAvailable >= tickets`, match `0` rows, and return `409 SOLD_OUT` (or `409 INSUFFICIENT_SEATS` when requesting more than 1 ticket) with zero `500` errors.
 
 ### 7.3 Booking workflow (pseudocode)
 
@@ -818,7 +820,7 @@ The integration database is a separate PostgreSQL database. A global setup appli
 | S7 | Book | BK-01 to BK-17 |
 | S8 | Cancel | CAN-01 to CAN-12 |
 | S9 | My bookings | MB-01 to MB-08 |
-| S10 | Concurrency and invariants | CON-01 to CON-08 |
+| S10 | Concurrency and invariants | CON-01 to CON-09 |
 
 ### 8.4 Frontend testing honesty
 
@@ -1016,6 +1018,7 @@ Levels: U unit, I integration, F frontend, M manual smoke. Tests share four name
 | CON-06 | Conservation under random sequences | Three events; five users                       | A seeded pseudo-random sequence of 200 operations (book, cancel, add-seats, price update), run in parallel batches; the seed is printed on failure | After every batch, I1 to I5 hold for every event; rerunning with the same seed reproduces any failure                                                     | I         |
 | CON-07 | Price change during bookings        | E-OPEN at 100.00                               | 10 bookings and one price update to 150.00, together                                                                                               | Every booking's `unitPrice` is exactly 100.00 or exactly 150.00 and its `totalPrice` equals `unitPrice` times `tickets`                                   | I         |
 | CON-08 | Same email registered twice at once | No such user                                   | Two registrations of one email, one in different case                                                                                              | One 201 and one 409 `EMAIL_TAKEN`; one row                                                                                                                | I         |
+| CON-09 | 100 concurrent buyers, 1 remaining seat | E-LAST (`seatsAvailable = 1`); 100 registered users | (a) 100 parallel bookings of 1 ticket via `Promise.all`; (b) afresh on E-LAST, 100 parallel bookings of 2 tickets                                | (a) Exactly 1 succeeds (`201`) and 99 fail (`409 SOLD_OUT`), 0 fail with `500`, `seatsAvailable` 0, 1 confirmed booking; (b) 0 succeed and 100 fail (`409 INSUFFICIENT_SEATS`), `seatsAvailable` 1; invariants I1 to I5 hold | I         |
 
 **Frontend behaviour.** Level F tests run in Vitest with React Testing Library. MSW stands in for the API and fake timers freeze "now". **F-first** marks the rows written test-first with RED and GREEN commits (Section 8.4); plain **F** rows are written alongside or just after the component, and the README says which is which.
 
@@ -1055,9 +1058,9 @@ Levels: U unit, I integration, F frontend, M manual smoke. Tests share four name
 | My bookings (MB)           | 8         | 0        | 8               | 0            |
 | Cancellation (CAN)         | 12        | 1        | 11              | 0            |
 | Database constraints (DBC) | 7         | 0        | 7               | 0            |
-| Concurrency (CON)          | 8         | 0        | 8               | 0            |
+| Concurrency (CON)          | 9         | 0        | 9               | 0            |
 | Frontend behaviour (UI)    | 21        | 0        | 0               | 21           |
-| **Total**                  | **140**   | **16**   | **103**         | **21**       |
+| **Total**                  | **141**   | **16**   | **104**         | **21**       |
 
 Every test ID quoted in Sections 2 and 7 now has a row above. A script cross-checks this before each review: it extracts every `XXX-nn` test reference from the "Verified by" and "Test" columns and the slice table, and fails if any is undefined or any defined test is referenced nowhere. It is part of the Section 13 pre-submission audit.
 
@@ -1243,7 +1246,7 @@ RED commits will show a failing run on purpose. The README says so in one senten
 
 ### 10.7 Definition of done for a slice
 
-A slice from Section 8.3 is done when every row in its test range is green, the invariant checker passes for slices that touch seats, lint and type-check are clean, the coverage thresholds hold, new public functions have meaningful comments, any assumption it relied on is in a decision record or Section 15, and the AI log has an entry for the work.
+A slice from Section 8.3 is done when every row in its test range is green, the invariant checker passes for slices that touch seats (including `CON-09` 100-request concurrency verification in S10), lint and type-check are clean, the coverage thresholds hold, new public functions have meaningful comments, any assumption it relied on is in a decision record or Section 15, and the AI log has an entry for the work.
 
 ### 10.8 First-commit protocol
 
@@ -1542,6 +1545,7 @@ Recommendation: Option 1 with a private repository until the audit, switching to
 | SUB-12 | Live link works (if included)                                    | M-01 to M-12                                             | Pass                                            |
 | SUB-13 | Submission artefact opens                                        | Public link in a private window, or bundle verified      | Works                                           |
 | SUB-14 | Submitted through the route in the email, with confirmation kept | Screenshot of the confirmation                           | Saved                                           |
+| SUB-15 | 100-concurrent-request last-seat race condition (`CON-09`)       | Run `concurrency.test.ts` (`CON-09`) against PostgreSQL  | 1 × 201, 99 × 409, 0 × 500, I1–I5 hold          |
 
 ### 13.8 After submission
 
@@ -1622,7 +1626,7 @@ This section is what the senior software engineer is asked to approve. Every dec
 | **ID** | **Decision**                                                                                                        | **Recommended**                                                                                                                                                                                                                                                                                                   | **Alternative**                                                                                                                                                                                                                              | **Needed for** | **Level** |
 |--------|---------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|-----------|
 | D-01   | How admins come to exist (Q-01)                                                                                     | Seed script from environment variables; register always creates a user and rejects `role`                                                                                                                                                                                                                         | An admin-creation endpoint, or a role field at registration                                                                                                                                                                                  | P1             | Approve   |
-| D-02   | How seats are reserved without overselling                                                                          | One atomic conditional `UPDATE` inside a transaction (7.2, A)                                                                                                                                                                                                                                                     | `SELECT ... FOR UPDATE` (B) as a fallback; optimistic version or serialisable isolation rejected                                                                                                                                             | P3             | Approve   |
+| D-02   | How seats are reserved without overselling                                                                          | One atomic conditional `UPDATE` inside a transaction (7.2, A), with `pg.Pool` (`max: 25`, `connectionTimeoutMillis: 15000`) and Prisma `maxWait: 15000` so 100+ concurrent buyers serialize without timeouts | `SELECT ... FOR UPDATE` (B) as a fallback; optimistic version or serialisable isolation rejected | P3             | Approve   |
 | D-03   | Prisma version and connection method                                                                                | Prisma 7, with the client and CLI both pinned to major 7, and the `pg` driver adapter for every environment; migrations on Neon's direct URL, the app on the pooled URL. Prisma's release status page says `latest` points at an 8 release candidate and 6 stopped receiving security patches on 19 November 2026 | Neon's serverless-driver adapter; Prisma 6 (unsupported)                                                                                                                                                                                     | P0             | Approve   |
 | D-04   | Booking stores unit price and total at booking time                                                                 | Yes, with a `CHECK` tying them together                                                                                                                                                                                                                                                                           | Store only the total                                                                                                                                                                                                                         | P3             | Approve   |
 | D-05   | Seat counts change only via book, cancel and add-seats; `totalSeats` column; `PUT` with seat fields gets 400 (Q-05) | Yes                                                                                                                                                                                                                                                                                                               | Let `PUT` set seats                                                                                                                                                                                                                          | P2             | Approve   |
