@@ -7,10 +7,13 @@ import { pinoHttp } from 'pino-http';
 import type { Clock } from './domain/clock.js';
 import { systemClock } from './domain/clock.js';
 import type { Env } from './config/env.js';
+import type { PrismaClient } from './generated/prisma/client.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createAuthRouterStub } from './modules/auth/authRouter.js';
 
 export interface AppDependencies {
   env: Env;
+  prisma?: PrismaClient;
   clock?: Clock;
   checkReadiness?: () => Promise<boolean>;
 }
@@ -78,6 +81,10 @@ export function createApp(deps: AppDependencies): Express {
     }
     res.status(200).json({ data: { status: 'ready' } });
   });
+
+  if (deps.prisma) {
+    app.use('/api/auth', createAuthRouterStub());
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
