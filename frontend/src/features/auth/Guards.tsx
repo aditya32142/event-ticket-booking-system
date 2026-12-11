@@ -1,6 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { Navbar } from '../../components/Navbar';
-import { ServerWakeBanner } from '../../components/ServerWakeBanner';
+import { PortalLayout } from '../../components/PortalLayout';
 import { useAuth } from './AuthContext';
 
 export function GuestOnlyRoute() {
@@ -12,18 +11,14 @@ export function GuestOnlyRoute() {
 }
 
 export function RequireAuthRoute() {
-  const { user, isWakingServer } = useAuth();
+  const { user } = useAuth();
   if (!user) {
     return <Navigate to="/login" replace />;
   }
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <ServerWakeBanner visible={isWakingServer} />
-      <Navbar />
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-        <Outlet />
-      </main>
-    </div>
+    <PortalLayout>
+      <Outlet />
+    </PortalLayout>
   );
 }
 

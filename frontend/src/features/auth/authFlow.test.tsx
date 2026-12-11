@@ -57,7 +57,7 @@ describe('Auth flow, session guard, and role navigation (UI-04, UI-05, UI-17)', 
     );
     const second = renderWithProviders(<AppRoutes />, { initialEntries: ['/'] });
     expect(await screen.findByText('Asha')).toBeInTheDocument();
-    expect(await screen.findByText(eventOpen.name)).toBeInTheDocument();
+    expect((await screen.findAllByText(eventOpen.name)).length).toBeGreaterThanOrEqual(1);
 
     // Logout clears token & cache
     await user.click(screen.getByRole('button', { name: /logout/i }));

@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import { Navbar } from './components/Navbar';
-import { ServerWakeBanner } from './components/ServerWakeBanner';
+import { PortalLayout } from './components/PortalLayout';
+import { AccountPage } from './features/account/AccountPage';
 import { AdminPage } from './features/admin/AdminPage';
 import { useAuth } from './features/auth/AuthContext';
 import { GuestOnlyRoute, RequireAdminRoute, RequireAuthRoute } from './features/auth/Guards';
@@ -12,7 +12,7 @@ import { PublicHomePage } from './features/home/PublicHomePage';
 import { InfoPage } from './features/info/InfoPage';
 
 function HomeRoute() {
-  const { user, sessionExpired, isWakingServer } = useAuth();
+  const { user, sessionExpired } = useAuth();
   if (!user) {
     if (sessionExpired) {
       return <Navigate to="/login" replace />;
@@ -20,13 +20,9 @@ function HomeRoute() {
     return <PublicHomePage />;
   }
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <ServerWakeBanner visible={isWakingServer} />
-      <Navbar />
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-        <DashboardPage />
-      </main>
-    </div>
+    <PortalLayout>
+      <DashboardPage />
+    </PortalLayout>
   );
 }
 
@@ -41,6 +37,7 @@ export function AppRoutes() {
       </Route>
       <Route element={<RequireAuthRoute />}>
         <Route path="/bookings" element={<MyBookingsPage />} />
+        <Route path="/account" element={<AccountPage />} />
         <Route element={<RequireAdminRoute />}>
           <Route path="/admin" element={<AdminPage />} />
         </Route>
