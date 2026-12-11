@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express';
-import type { AddSeatsInput, CreateEventInput, UpdateEventInput } from './eventSchemas.js';
+import type {
+  AddSeatsInput,
+  CreateEventInput,
+  SearchEventsQuery,
+  UpdateEventInput,
+} from './eventSchemas.js';
 import type { EventService } from './eventService.js';
 
 /**
@@ -16,6 +21,12 @@ export class EventController {
 
   listUpcoming = async (_req: Request, res: Response): Promise<void> => {
     const events = await this.eventService.listUpcoming();
+    res.status(200).json({ data: events });
+  };
+
+  search = async (_req: Request, res: Response): Promise<void> => {
+    const query = res.locals.query as SearchEventsQuery;
+    const events = await this.eventService.searchEvents(query);
     res.status(200).json({ data: events });
   };
 

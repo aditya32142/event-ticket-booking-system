@@ -113,6 +113,45 @@ export const eventIdParamSchema = z.object({
   id: z.string().uuid('Event ID must be a valid UUID'),
 });
 
+const queryPriceSchema = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d{1,2})?$/, 'Price filter must be a non-negative number with at most 2 decimals')
+  .transform((val) => Number(val));
+
+export const searchEventsQuerySchema = z
+  .object({
+    name: z.string().trim().min(1).max(150).optional(),
+    venue: z.string().trim().min(1).max(150).optional(),
+    category: eventCategorySchema.optional(),
+    dateFrom: eventDateTimeSchema.optional(),
+    dateTo: eventDateTimeSchema.optional(),
+    minPrice: queryPriceSchema.optional(),
+    maxPrice: queryPriceSchema.optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.dateFrom && data.dateTo && data.dateFrom.getTime() > data.dateTo.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['dateFrom'],
+        message: 'dateFrom must be before or equal to dateTo',
+      });
+    }
+    if (
+      data.minPrice !== undefined &&
+      data.maxPrice !== undefined &&
+      data.minPrice > data.maxPrice
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['minPrice'],
+        message: 'minPrice must be less than or equal to maxPrice',
+      });
+    }
+  });
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
+export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;

@@ -33,6 +33,7 @@ describe('EventService (EVT-14)', () => {
       create: () => Promise.reject(new Error('not used')),
       listUpcoming: (now) =>
         Promise.resolve(allEvents.filter((e) => new Date(e.dateTime).getTime() > now.getTime())),
+      search: () => Promise.reject(new Error('not used')),
       update: () => Promise.reject(new Error('not used')),
       delete: () => Promise.reject(new Error('not used')),
       addSeats: () => Promise.reject(new Error('not used')),

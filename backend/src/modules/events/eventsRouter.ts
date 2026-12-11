@@ -1,17 +1,18 @@
 import { Router, type RequestHandler } from 'express';
 import { authorize } from '../../middleware/auth.js';
-import { validateBody, validateParams } from '../../middleware/validate.js';
+import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import type { EventController } from './eventController.js';
 import {
   addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
+  searchEventsQuerySchema,
   updateEventSchema,
 } from './eventSchemas.js';
 
 /**
  * Mounts /api/events endpoints with JWT authentication and admin role guards.
- * Search and book remain stubbed until Slices S6-S7.
+ * Book remains stubbed until Slice S7.
  */
 export function createEventsRouter(
   authenticate: RequestHandler,
@@ -22,9 +23,7 @@ export function createEventsRouter(
 
   router.post('/', authorize('admin'), validateBody(createEventSchema), controller.create);
   router.get('/', controller.listUpcoming);
-  router.get('/search', (_req, res) => {
-    res.status(501).json({ error: { code: 'NOT_IMPLEMENTED', message: 'Search events stub' } });
-  });
+  router.get('/search', validateQuery(searchEventsQuerySchema), controller.search);
   router.put(
     '/:id',
     authorize('admin'),

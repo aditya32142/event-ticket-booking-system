@@ -1,5 +1,5 @@
 import type { Clock } from '../../domain/clock.js';
-import type { CreateEventInput, UpdateEventInput } from './eventSchemas.js';
+import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './eventSchemas.js';
 
 export type EventCategoryDto = 'concert' | 'conference' | 'sports' | 'theatre';
 
@@ -18,6 +18,7 @@ export interface EventDTO {
 export interface EventRepository {
   create(input: CreateEventInput): Promise<EventDTO>;
   listUpcoming(now: Date): Promise<EventDTO[]>;
+  search(query: SearchEventsQuery, now: Date): Promise<EventDTO[]>;
   update(id: string, input: UpdateEventInput): Promise<EventDTO>;
   delete(id: string): Promise<void>;
   addSeats(id: string, seats: number): Promise<EventDTO>;
@@ -38,6 +39,10 @@ export class EventService {
 
   listUpcoming(): Promise<EventDTO[]> {
     return this.repo.listUpcoming(this.clock.now());
+  }
+
+  searchEvents(query: SearchEventsQuery): Promise<EventDTO[]> {
+    return this.repo.search(query, this.clock.now());
   }
 
   updateEvent(id: string, input: UpdateEventInput): Promise<EventDTO> {
