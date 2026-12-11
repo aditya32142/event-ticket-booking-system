@@ -1,9 +1,118 @@
 import { z } from 'zod';
 
-/**
- * Event request validation schemas stub; rejects until GREEN implementation.
- */
-export const createEventSchema = z.never();
-export const updateEventSchema = z.never();
-export const addSeatsSchema = z.never();
-export const eventIdParamSchema = z.object({ id: z.string().uuid() });
+export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
+export const MAX_SEAT_SANITY_BOUND = 1_000_000;
+export const MAX_PRICE_SANITY_BOUND = 99_999_999.99;
+
+const eventCodeSchema = z
+  .string({ required_error: 'Event code is required' })
+  .trim()
+  .toUpperCase()
+  .min(3, 'Event code must be 3 to 20 characters')
+  .max(20, 'Event code must be 3 to 20 characters')
+  .regex(/^[A-Z0-9-]+$/, 'Event code may only contain letters, digits, and hyphens');
+
+const eventNameSchema = z
+  .string({ required_error: 'Event name is required' })
+  .trim()
+  .min(1, 'Event name must not be blank')
+  .max(150, 'Event name must be at most 150 characters');
+
+const eventVenueSchema = z
+  .string({ required_error: 'Venue is required' })
+  .trim()
+  .min(1, 'Venue must not be blank')
+  .max(150, 'Venue must be at most 150 characters');
+
+const eventCategorySchema = z.enum(EVENT_CATEGORIES, {
+  required_error: 'Category is required',
+  invalid_type_error: 'Category must be one of concert, conference, sports, theatre',
+});
+
+const eventDateTimeSchema = z
+  .string({ required_error: 'Date and time are required' })
+  .datetime({ offset: true, message: 'dateTime must be a valid ISO 8601 timestamp with timezone' })
+  .transform((val) => new Date(val));
+
+const ticketPriceSchema = z
+  .number({
+    required_error: 'Ticket price is required',
+    invalid_type_error: 'Ticket price must be a number',
+  })
+  .finite('Ticket price must be a finite number')
+  .min(0, 'Ticket price must be at least 0')
+  .max(MAX_PRICE_SANITY_BOUND, `Ticket price must not exceed ${MAX_PRICE_SANITY_BOUND}`)
+  .refine((val) => /^\d+(\.\d{1,2})?$/.test(val.toString()), {
+    message: 'Ticket price may have at most 2 decimal places',
+  });
+
+const seatsCountSchema = z
+  .number({
+    required_error: 'Seats available is required',
+    invalid_type_error: 'Seats available must be a number',
+  })
+  .int('Seats available must be a whole number')
+  .min(0, 'Seats available must be at least 0')
+  .max(MAX_SEAT_SANITY_BOUND, `Seats available must not exceed ${MAX_SEAT_SANITY_BOUND}`);
+
+export const createEventSchema = z
+  .object({
+    code: eventCodeSchema,
+    name: eventNameSchema,
+    venue: eventVenueSchema,
+    category: eventCategorySchema,
+    dateTime: eventDateTimeSchema,
+    ticketPrice: ticketPriceSchema,
+    seatsAvailable: seatsCountSchema,
+  })
+  .strict();
+
+export const updateEventSchema = z
+  .object({
+    code: eventCodeSchema,
+    name: eventNameSchema,
+    venue: eventVenueSchema,
+    category: eventCategorySchema,
+    dateTime: eventDateTimeSchema,
+    ticketPrice: ticketPriceSchema,
+  })
+  .passthrough()
+  .superRefine((data, ctx) => {
+    const keys = Object.keys(data);
+    for (const key of keys) {
+      if (key === 'seatsAvailable' || key === 'totalSeats') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `Cannot edit ${key} here; use the add-seats endpoint instead`,
+        });
+      } else if (!['code', 'name', 'venue', 'category', 'dateTime', 'ticketPrice'].includes(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: `Unrecognized key '${key}' in request body`,
+        });
+      }
+    }
+  });
+
+export const addSeatsSchema = z
+  .object({
+    seats: z
+      .number({
+        required_error: 'Seats count is required',
+        invalid_type_error: 'Seats must be a number',
+      })
+      .int('Seats must be a whole number')
+      .min(1, 'Seats must be at least 1')
+      .max(MAX_SEAT_SANITY_BOUND, `Seats must not exceed ${MAX_SEAT_SANITY_BOUND}`),
+  })
+  .strict();
+
+export const eventIdParamSchema = z.object({
+  id: z.string().uuid('Event ID must be a valid UUID'),
+});
+
+export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+export type AddSeatsInput = z.infer<typeof addSeatsSchema>;

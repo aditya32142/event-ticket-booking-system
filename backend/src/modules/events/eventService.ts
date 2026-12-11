@@ -1,4 +1,5 @@
 import type { Clock } from '../../domain/clock.js';
+import type { CreateEventInput } from './eventSchemas.js';
 
 export type EventCategoryDto = 'concert' | 'conference' | 'sports' | 'theatre';
 
@@ -15,19 +16,24 @@ export interface EventDTO {
 }
 
 export interface EventRepository {
+  create(input: CreateEventInput): Promise<EventDTO>;
   listUpcoming(now: Date): Promise<EventDTO[]>;
 }
 
 /**
- * EventService stub; throws until GREEN implementation.
+ * Coordinates event creation and upcoming listing rules using an injected Clock.
  */
 export class EventService {
   constructor(
-    private readonly _repo: EventRepository,
-    private readonly _clock: Clock,
+    private readonly repo: EventRepository,
+    private readonly clock: Clock,
   ) {}
 
+  createEvent(input: CreateEventInput): Promise<EventDTO> {
+    return this.repo.create(input);
+  }
+
   listUpcoming(): Promise<EventDTO[]> {
-    return Promise.reject(new Error('EventService.listUpcoming not implemented'));
+    return this.repo.listUpcoming(this.clock.now());
   }
 }

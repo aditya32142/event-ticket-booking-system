@@ -30,6 +30,7 @@ describe('EventService (EVT-14)', () => {
     ];
 
     const fakeRepo: EventRepository = {
+      create: () => Promise.reject(new Error('not used')),
       listUpcoming: (now) =>
         Promise.resolve(allEvents.filter((e) => new Date(e.dateTime).getTime() > now.getTime())),
     };
