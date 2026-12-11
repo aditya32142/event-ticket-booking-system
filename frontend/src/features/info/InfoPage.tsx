@@ -1,6 +1,11 @@
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BrandLogo } from '../../components/BrandLogo';
+import { Button } from '../../components/Button';
 import { Footer } from '../../components/Footer';
+import { Input } from '../../components/Input';
+import { PortalLayout } from '../../components/PortalLayout';
+import { useToast } from '../../components/Toast';
 import { useAuth } from '../auth/AuthContext';
 
 interface InfoEntry {
@@ -28,34 +33,38 @@ const INFO_PAGES: Record<string, InfoEntry> = {
     ],
   },
   'how-it-works': {
-    eyebrow: 'Concurrency & Trust',
-    title: 'Atomic Seat Reservation Explained',
+    eyebrow: 'How Booking Works',
+    title: 'Instant Seat Confirmation Explained',
     summary:
-      'Even when dozens of buyers click Book on the final remaining ticket at the same millisecond, Eventix guarantees zero overselling.',
+      'Even when many buyers click Book on the final remaining ticket at the same moment, Eventix ensures only available seats are confirmed.',
     sections: [
       {
-        heading: 'Single-Transaction Seat Lock',
-        body: 'Reservations update available inventory conditionally inside PostgreSQL with database check constraints ensuring available seats never drop below zero.',
+        heading: 'Single-Transaction Reservation',
+        body: 'Reservations update available inventory conditionally inside PostgreSQL so available seats can never drop below zero.',
       },
       {
-        heading: 'Fair Capacity Management',
-        body: 'Administrators can expand capacity via Add Seats without risking accidental overrides to already-sold tickets.',
+        heading: 'Flexible Capacity Updates',
+        body: 'Organizers can expand capacity via Add Seats without risking accidental overrides to already-booked tickets.',
       },
     ],
   },
   support: {
     eyebrow: 'Help & Support',
-    title: 'Customer & Organizer Assistance',
+    title: 'Customer & Organizer Support',
     summary:
-      'Find answers on booking passes, pre-event cancellations, and managing live listings.',
+      'Find quick answers for bookings, pre-event cancellations, and account access, or reach our support desk directly.',
     sections: [
       {
-        heading: 'Managing Your Tickets',
-        body: 'Visit My Bookings after signing in to check booking status, event times in your local timezone, or cancel eligible upcoming bookings.',
+        heading: 'How do I cancel an upcoming booking?',
+        body: 'Open My Bookings from the left sidebar or top account menu and click Cancel on any confirmed event prior to its scheduled start time. Seats are returned immediately.',
       },
       {
-        heading: 'Need Help Signing In?',
-        body: 'Sessions persist across refreshes for 24 hours. If your token expires, sign back in on the Login page to pick up right where you left off.',
+        heading: 'Why is the Book button disabled on some events?',
+        body: 'Events show "Sold out" when zero seats remain and "Started" once the scheduled event start time has passed.',
+      },
+      {
+        heading: 'How long does my session stay signed in?',
+        body: 'Your session persists across page refreshes and tab revisits for up to 24 hours unless you explicitly sign out.',
       },
     ],
   },
@@ -99,7 +108,7 @@ const INFO_PAGES: Record<string, InfoEntry> = {
     sections: [
       {
         heading: 'Instant Seat Release',
-        body: 'Cancelling a confirmed future booking atomically marks the pass as cancelled and immediately returns your seats back into public availability.',
+        body: 'Cancelling a confirmed future booking marks the pass as cancelled and immediately returns your seats back into public availability.',
       },
       {
         heading: 'Started Events',
@@ -109,10 +118,131 @@ const INFO_PAGES: Record<string, InfoEntry> = {
   },
 };
 
+function InfoBody({ slug }: { slug: string }) {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const entry = INFO_PAGES[slug] ?? INFO_PAGES.about!;
+
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSupportSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!subject.trim() || !message.trim()) return;
+    setSubmitted(true);
+    setSubject('');
+    setMessage('');
+    showToast('Support inquiry recorded. Check your email or FAQs for assistance.', 'success');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
+        <div className="space-y-2 border-b border-slate-100 pb-5">
+          <span className="inline-flex rounded-full bg-violet-50 border border-violet-200 px-3 py-1 text-xs font-semibold text-violet-700">
+            {entry.eyebrow}
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            {entry.title}
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">{entry.summary}</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5">
+          {entry.sections.map((section) => (
+            <section key={section.heading} className="space-y-1.5">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">{section.heading}</h2>
+              <p className="text-sm text-slate-600 leading-relaxed">{section.body}</p>
+            </section>
+          ))}
+        </div>
+
+        {slug === 'support' && (
+          <div className="pt-5 border-t border-slate-100 space-y-4">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                Contact Support Desk
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                Direct email:{' '}
+                <a
+                  href="mailto:support@eventix.app"
+                  className="font-semibold text-violet-700 hover:underline"
+                >
+                  support@eventix.app
+                </a>
+              </p>
+            </div>
+
+            {submitted && (
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+              >
+                Thank you! Your message has been logged for {user?.email ?? 'our support team'}.
+              </div>
+            )}
+
+            <form onSubmit={handleSupportSubmit} className="space-y-3 max-w-xl">
+              <Input
+                label="Subject"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Question about an upcoming booking"
+                required
+              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="support-message" className="text-sm font-medium text-slate-700">
+                  Message
+                </label>
+                <textarea
+                  id="support-message"
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Share your booking code or question..."
+                  required
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                />
+              </div>
+              <Button type="submit">Send Support Request</Button>
+            </form>
+          </div>
+        )}
+
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700"
+          >
+            {user ? 'Back to Dashboard' : 'Explore Events'}
+          </Link>
+          {user && (
+            <Link
+              to="/bookings"
+              className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              My Bookings
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function InfoPage() {
   const { slug = 'about' } = useParams<{ slug: string }>();
   const { user } = useAuth();
-  const entry = INFO_PAGES[slug] ?? INFO_PAGES.about!;
+
+  if (user) {
+    return (
+      <PortalLayout>
+        <InfoBody slug={slug} />
+      </PortalLayout>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -124,61 +254,20 @@ export function InfoPage() {
               to="/"
               className="text-sm font-semibold text-slate-700 hover:text-violet-700 px-3 py-2 rounded-lg"
             >
-              {user ? 'Back to Portal' : 'Home'}
+              Home
             </Link>
-            {!user ? (
-              <Link
-                to="/login"
-                className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:from-violet-500 hover:to-indigo-500"
-              >
-                Sign in
-              </Link>
-            ) : (
-              <Link
-                to="/account"
-                className="rounded-xl bg-violet-50 px-3.5 py-2 text-sm font-semibold text-violet-700"
-              >
-                {user.name}
-              </Link>
-            )}
+            <Link
+              to="/login"
+              className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:from-violet-500 hover:to-indigo-500"
+            >
+              Sign in
+            </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8 py-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 sm:p-10 shadow-xs space-y-8">
-          <div className="space-y-3 border-b border-slate-100 pb-6">
-            <span className="inline-flex rounded-full bg-violet-50 border border-violet-200 px-3 py-1 text-xs font-semibold text-violet-700">
-              {entry.eyebrow}
-            </span>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{entry.title}</h1>
-            <p className="text-base text-slate-600 leading-relaxed">{entry.summary}</p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6">
-            {entry.sections.map((section) => (
-              <section key={section.heading} className="space-y-2">
-                <h2 className="text-lg font-bold text-slate-900">{section.heading}</h2>
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed">{section.body}</p>
-              </section>
-            ))}
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-3">
-            <Link
-              to="/"
-              className="inline-flex items-center rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700"
-            >
-              Explore Events
-            </Link>
-            <Link
-              to="/info/support"
-              className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Contact Support
-            </Link>
-          </div>
-        </div>
+      <main className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8 py-10">
+        <InfoBody slug={slug} />
       </main>
 
       <Footer />

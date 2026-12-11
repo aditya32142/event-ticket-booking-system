@@ -4,7 +4,7 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { getBookability } from '../../lib/bookability';
 import { formatLocalDateTime } from '../../lib/dates';
-import { getEventMedia } from '../../lib/eventMedia';
+import { getEventMedia, type EventMediaItem } from '../../lib/eventMedia';
 import { formatInr } from '../../lib/money';
 
 const CATEGORY_TONES: Record<EventCategory, 'indigo' | 'sky' | 'emerald' | 'amber'> = {
@@ -17,18 +17,20 @@ const CATEGORY_TONES: Record<EventCategory, 'indigo' | 'sky' | 'emerald' | 'ambe
 export function EventCard({
   event,
   now,
+  mediaOverride,
   onBook,
   onDetails,
 }: {
   event: EventDTO;
   now: Date;
+  mediaOverride?: EventMediaItem;
   onBook: (event: EventDTO) => void;
   onDetails?: (event: EventDTO) => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const state = getBookability(event, now);
   const fewSeatsLeft = state === 'available' && event.seatsAvailable <= 5;
-  const media = getEventMedia(event);
+  const media = mediaOverride ?? getEventMedia(event);
 
   const buttonLabel =
     state === 'started' ? 'Started' : state === 'sold-out' ? 'Sold out' : 'Book';

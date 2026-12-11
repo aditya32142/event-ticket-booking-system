@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { formatLocalDateTime } from '../../lib/dates';
-import { getEventMedia } from '../../lib/eventMedia';
+import { assignUniqueEventMedia } from '../../lib/eventMedia';
 import { formatInrNumeric } from '../../lib/money';
 import { AddSeatsDialog } from './AddSeatsDialog';
 import { DeleteEventDialog } from './DeleteEventDialog';
@@ -63,6 +63,11 @@ export function AdminPage() {
       return true;
     });
   }, [allEvents, categoryFilter, searchTerm]);
+
+  const adminMediaMap = useMemo(
+    () => assignUniqueEventMedia(filteredEvents),
+    [filteredEvents],
+  );
 
   function openCreateDialog() {
     setEditingEvent(null);
@@ -234,7 +239,7 @@ export function AdminPage() {
           {/* Mobile card stack (< 768px) */}
           <div className="md:hidden space-y-3">
             {filteredEvents.map((event) => {
-              const media = getEventMedia(event);
+              const media = adminMediaMap.get(event.id)!;
               return (
                 <div
                   key={event.id}
@@ -315,7 +320,7 @@ export function AdminPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {filteredEvents.map((event) => {
-                  const media = getEventMedia(event);
+                  const media = adminMediaMap.get(event.id)!;
                   const pctAvailable =
                     event.totalSeats > 0
                       ? Math.round((event.seatsAvailable / event.totalSeats) * 100)

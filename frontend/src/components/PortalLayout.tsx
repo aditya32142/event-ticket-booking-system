@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
 import { BrandLogo } from './BrandLogo';
@@ -18,8 +18,24 @@ export function PortalLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    if (accountMenuOpen) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [accountMenuOpen]);
 
   const handleLogout = () => {
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
     logout();
     void navigate('/login');
   };
@@ -72,46 +88,89 @@ export function PortalLayout({ children }: { children: ReactNode }) {
             <Link to="/" className="px-3 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-700 transition-colors">
               Explore Events
             </Link>
-            <Link to="/info/how-it-works" className="px-3 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-700 transition-colors">
-              Concurrency Trust
-            </Link>
             <Link to="/info/support" className="px-3 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-700 transition-colors">
               Support
             </Link>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 relative" ref={accountMenuRef}>
             {user && (
-              <button
-                type="button"
-                onClick={() => void navigate('/account')}
-                className="flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50/70 pl-1.5 pr-3.5 py-1 hover:bg-violet-100/80 transition-colors cursor-pointer"
-              >
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-xs font-bold text-white">
-                  {getInitials(user.name)}
-                </span>
-                <span className="text-sm font-semibold text-slate-800">{user.name}</span>
-                {user.role === 'admin' && (
-                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
-                    Admin
+              <>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  onClick={() => setAccountMenuOpen((o) => !o)}
+                  className="flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50/70 pl-1.5 pr-3 py-1 hover:bg-violet-100/80 transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-xs font-bold text-white">
+                    {getInitials(user.name)}
                   </span>
+                  <span className="text-sm font-semibold text-slate-800">{user.name}</span>
+                  {user.role === 'admin' && (
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                      Admin
+                    </span>
+                  )}
+                  <svg className="h-4 w-4 text-slate-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path
+                      fillRule="evenodd"
+                      d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg z-40"
+                  >
+                    <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                      <p className="text-xs font-bold text-slate-900 truncate">{user.name}</p>
+                      <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                    </div>
+                    <Link
+                      to="/account"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                    >
+                      My Account
+                    </Link>
+                    <Link
+                      to="/bookings"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                    >
+                      My Bookings
+                    </Link>
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="block rounded-xl px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+                      >
+                        Admin Console
+                      </Link>
+                    )}
+                  </div>
                 )}
-              </button>
+              </>
             )}
           </div>
         </div>
       </header>
 
-      {/* Portal Body: Collapsible Left Sidebar + Main Content */}
+      {/* Portal Body: Sticky Collapsible Left Sidebar + Main Content */}
       <div className="flex-1 flex">
-        {/* Desktop Collapsible Sidebar */}
+        {/* Desktop Sticky Collapsible Sidebar (fixed footer always accessible without scrolling) */}
         <aside
           aria-label="Portal sidebar"
-          className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200 bg-white transition-all duration-200 ${
+          className={`hidden lg:flex flex-col shrink-0 border-r border-slate-200 bg-white sticky top-16 h-[calc(100vh-4rem)] transition-all duration-200 ${
             sidebarCollapsed ? 'w-20 px-3 py-5' : 'w-64 px-4 py-6'
           }`}
         >
-          <div className="flex-1 space-y-6">
+          <div className="flex-1 space-y-6 overflow-y-auto">
             <div>
               {!sidebarCollapsed && (
                 <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
@@ -204,6 +263,9 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                   </NavLink>
                   <NavLink to="/account" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
                     My Account
+                  </NavLink>
+                  <NavLink to="/info/support" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                    Support
                   </NavLink>
                   {user?.role === 'admin' && (
                     <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>

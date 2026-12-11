@@ -12,12 +12,11 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
-import { HeroCarousel } from '../../components/HeroCarousel';
 import { CardSkeletonGrid } from '../../components/Skeleton';
 import { getBookability } from '../../lib/bookability';
 import { formatLocalDateTime } from '../../lib/dates';
-import { getEventMedia } from '../../lib/eventMedia';
-import { formatInr } from '../../lib/money';
+import { assignUniqueEventMedia, getEventMedia } from '../../lib/eventMedia';
+import { formatInr, formatInrNumeric } from '../../lib/money';
 import { useNow } from '../../lib/useNow';
 import { useAuth } from '../auth/AuthContext';
 import { BookDialog } from './BookDialog';
@@ -63,6 +62,11 @@ export function DashboardPage() {
 
   const isFiltered = useMemo(() => hasActiveFilters(filters), [filters]);
 
+  const upcomingCountQuery = useQuery({
+    queryKey: ['events', 'upcoming'],
+    queryFn: listUpcomingEvents,
+  });
+
   const query = useQuery({
     queryKey: ['events', isFiltered ? filters : 'upcoming'],
     queryFn: () => (isFiltered ? searchEvents(filters) : listUpcomingEvents()),
@@ -103,23 +107,22 @@ export function DashboardPage() {
       })
     : null;
 
+  const eventMediaMap = useMemo(
+    () => assignUniqueEventMedia(query.data ?? []),
+    [query.data],
+  );
+
   const detailsState = selectedDetailsEvent
     ? getBookability(selectedDetailsEvent, now)
     : 'available';
 
+  const statsLoading = Boolean(user) && bookingsQuery.isLoading;
+
   return (
     <div className="space-y-8">
-      {/* FundayOption-inspired Welcome Card */}
+      {/* Clean Welcome Card */}
       <section className="rounded-2xl border border-violet-200/80 bg-gradient-to-r from-white via-violet-50/45 to-indigo-50/75 p-6 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-              Verified {user?.role === 'admin' ? 'Admin' : 'Customer'} Account
-            </span>
-            <span className="inline-flex items-center rounded-full bg-violet-100 border border-violet-200 px-2.5 py-0.5 text-xs font-semibold text-violet-700">
-              Live Seat Sync
-            </span>
-          </div>
+        <div className="space-y-1.5">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
             Welcome back{user?.name ? `, ${user.name}` : ''}!
           </h1>
@@ -150,7 +153,9 @@ export function DashboardPage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Total Bookings
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">{bookings.length}</p>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900">
+            {statsLoading ? '—' : bookings.length}
+          </p>
           <p className="mt-1 text-xs text-slate-500">All-time reservations</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
@@ -158,7 +163,7 @@ export function DashboardPage() {
             Confirmed Passes
           </p>
           <p className="mt-2 text-2xl font-extrabold text-violet-700">
-            {confirmedBookings.length}
+            {statsLoading ? '—' : confirmedBookings.length}
           </p>
           <p className="mt-1 text-xs text-slate-500">Active reservations</p>
         </div>
@@ -167,7 +172,7 @@ export function DashboardPage() {
             Upcoming Events
           </p>
           <p className="mt-2 text-2xl font-extrabold text-indigo-700">
-            {query.data?.length ?? 0}
+            {upcomingCountQuery.isLoading ? '—' : (upcomingCountQuery.data?.length ?? 0)}
           </p>
           <p className="mt-1 text-xs text-slate-500">Live bookable shows</p>
         </div>
@@ -175,8 +180,10 @@ export function DashboardPage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Confirmed Spend
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">{formatInr(totalSpent)}</p>
-          <p className="mt-1 text-xs text-slate-500">Snapshot-protected prices</p>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900">
+            {statsLoading ? '—' : formatInrNumeric(totalSpent)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">Total active pass value</p>
         </div>
       </section>
 
@@ -284,11 +291,11 @@ export function DashboardPage() {
                         {b.event.name}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {b.tickets} {b.tickets === 1 ? 'ticket' : 'tickets'} · {formatInr(b.totalPrice)}
+                        {b.tickets} {b.tickets === 1 ? 'ticket' : 'tickets'} · {formatInrNumeric(b.totalPrice)}
                       </p>
                     </div>
                     <Badge tone={b.status === 'confirmed' ? 'emerald' : 'slate'}>
-                      {b.status === 'confirmed' ? 'Active' : 'Void'}
+                      {b.status === 'confirmed' ? 'Active' : 'Cancelled'}
                     </Badge>
                   </div>
                 ))}
@@ -303,15 +310,6 @@ export function DashboardPage() {
           </Link>
         </div>
       </section>
-
-      {/* Promotional Highlights Carousel */}
-      <HeroCarousel
-        compact
-        onSelectCategory={(cat) => {
-          setFilters((prev) => ({ ...prev, category: cat }));
-          document.getElementById('explore-events')?.scrollIntoView({ behavior: 'smooth' });
-        }}
-      />
 
       {/* Live Event Discovery Section */}
       <section id="explore-events" aria-label="Explore Upcoming Events" className="space-y-6">
@@ -366,6 +364,7 @@ export function DashboardPage() {
                 key={event.id}
                 event={event}
                 now={now}
+                mediaOverride={eventMediaMap.get(event.id)}
                 onBook={setSelectedBookEvent}
                 onDetails={setSelectedDetailsEvent}
               />

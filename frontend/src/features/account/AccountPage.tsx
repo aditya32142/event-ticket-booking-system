@@ -1,15 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { listMyBookings } from '../../api/bookingsApi';
 import { listUpcomingEvents } from '../../api/eventsApi';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
-import { formatInr } from '../../lib/money';
+import { formatInrNumeric } from '../../lib/money';
 import { useAuth } from '../auth/AuthContext';
 
 export function AccountPage() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
 
   const bookingsQuery = useQuery({
     queryKey: ['bookings', 'me'],
@@ -36,92 +34,63 @@ export function AccountPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-            My Account
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Manage your profile summary, booking statistics, and active session details.
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            logout();
-            void navigate('/login');
-          }}
-        >
-          Sign out of session
-        </Button>
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+          My Account
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Review your profile details, activity summary, and booking shortcuts.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Profile Card (Left 2 columns) */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="h-32 bg-gradient-to-r from-[#1e1040] via-violet-800 to-indigo-600 px-6 py-4 flex justify-end items-start">
-              <span className="inline-flex items-center rounded-full bg-white/15 border border-white/25 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white backdrop-blur-xs">
-                {user?.role === 'admin' ? 'Administrator Account' : 'Verified Member'}
-              </span>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Profile Card (clean spacing — avatar & name never overlap banner) */}
+        <div className="lg:col-span-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="h-24 bg-gradient-to-r from-[#23124d] via-violet-800 to-indigo-700" />
 
-            <div className="px-6 pb-6">
-              <div className="-mt-10 flex items-end gap-4 mb-5">
-                <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-gradient-to-br from-violet-600 to-indigo-700 text-2xl font-extrabold text-white shadow-md">
-                  {initials}
-                </div>
-                <div className="pb-1">
-                  <h2 className="text-xl font-extrabold text-slate-900">{user?.name}</h2>
-                  <Badge tone={user?.role === 'admin' ? 'indigo' : 'emerald'}>
-                    {user?.role === 'admin' ? 'Eventix Admin' : 'Eventix Customer'}
+          <div className="px-6 pb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 -mt-10 mb-6">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-4 border-white bg-gradient-to-br from-violet-600 to-indigo-700 text-2xl font-extrabold text-white shadow-md">
+                {initials}
+              </div>
+              <div className="sm:pt-10 space-y-1">
+                <h2 className="text-xl font-extrabold text-slate-900 leading-tight">{user?.name}</h2>
+                <div className="flex items-center gap-2">
+                  <Badge tone={user?.role === 'admin' ? 'indigo' : 'slate'}>
+                    {user?.role === 'admin' ? 'Administrator Account' : 'Customer Account'}
                   </Badge>
                 </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Full Name
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-slate-900">{user?.name}</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Email Address
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-slate-900 break-all">{user?.email}</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Account Role
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-slate-900 capitalize">{user?.role}</p>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Active Tickets Held
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-slate-900">{totalTickets} passes</p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Full Name
+                </p>
+                <p className="mt-1 text-sm font-bold text-slate-900">{user?.name}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Email Address
+                </p>
+                <p className="mt-1 text-sm font-bold text-slate-900 break-all">{user?.email}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Account Role
+                </p>
+                <p className="mt-1 text-sm font-bold text-slate-900 capitalize">{user?.role}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Active Tickets Held
+                </p>
+                <p className="mt-1 text-sm font-bold text-slate-900">
+                  {bookingsQuery.isLoading ? '—' : `${totalTickets} ${totalTickets === 1 ? 'pass' : 'passes'}`}
+                </p>
               </div>
             </div>
-          </div>
-
-          <div className="rounded-2xl border border-indigo-900/20 bg-gradient-to-r from-[#171130] to-[#291b5c] p-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm">
-            <div>
-              <h3 className="text-base font-bold">Protected Booking Guarantee</h3>
-              <p className="mt-1 text-xs sm:text-sm text-violet-200 max-w-xl">
-                Every ticket purchase executes atomically inside PostgreSQL with zero overselling,
-                and confirmed upcoming passes can be cancelled anytime before showtime.
-              </p>
-            </div>
-            <Link
-              to="/info/how-it-works"
-              className="shrink-0 inline-flex items-center rounded-xl bg-white/15 border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/25 transition-colors"
-            >
-              Learn more →
-            </Link>
           </div>
         </div>
 
@@ -133,23 +102,29 @@ export function AccountPage() {
             </h3>
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-xl bg-violet-50 border border-violet-100 p-3">
-                <p className="text-xl font-extrabold text-violet-700">{bookings.length}</p>
+                <p className="text-xl font-extrabold text-violet-700">
+                  {bookingsQuery.isLoading ? '—' : bookings.length}
+                </p>
                 <p className="text-[11px] font-semibold text-slate-600 mt-0.5">Bookings</p>
               </div>
               <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3">
                 <p className="text-xl font-extrabold text-emerald-700">
-                  {confirmedBookings.length}
+                  {bookingsQuery.isLoading ? '—' : confirmedBookings.length}
                 </p>
                 <p className="text-[11px] font-semibold text-slate-600 mt-0.5">Confirmed</p>
               </div>
               <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-3">
-                <p className="text-xl font-extrabold text-indigo-700">{upcomingEventsCount}</p>
+                <p className="text-xl font-extrabold text-indigo-700">
+                  {eventsQuery.isLoading ? '—' : upcomingEventsCount}
+                </p>
                 <p className="text-[11px] font-semibold text-slate-600 mt-0.5">Live Events</p>
               </div>
             </div>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-600">Confirmed Spend</span>
-              <span className="text-sm font-extrabold text-slate-900">{formatInr(totalSpent)}</span>
+              <span className="text-sm font-extrabold text-slate-900">
+                {bookingsQuery.isLoading ? '—' : formatInrNumeric(totalSpent)}
+              </span>
             </div>
           </div>
 

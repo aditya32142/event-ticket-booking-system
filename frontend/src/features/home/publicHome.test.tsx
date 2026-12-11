@@ -48,6 +48,6 @@ describe('Stage 1: Public Homepage, Hero Carousel & Footer Navigation', () => {
 
   it('navigates from footer info link to real InfoPage content', () => {
     renderWithProviders(<AppRoutes />, { initialEntries: ['/info/how-it-works'] });
-    expect(screen.getByText(/atomic seat reservation explained/i)).toBeInTheDocument();
+    expect(screen.getByText(/instant seat confirmation explained/i)).toBeInTheDocument();
   });
 });

@@ -8,7 +8,7 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { formatLocalDateTime } from '../../lib/dates';
-import { getEventMedia } from '../../lib/eventMedia';
+import { assignUniqueEventMedia } from '../../lib/eventMedia';
 import { formatInrNumeric } from '../../lib/money';
 import { CancelDialog } from './CancelDialog';
 
@@ -37,6 +37,19 @@ export function MyBookingsPage() {
     if (statusFilter === 'all') return bookings;
     return bookings.filter((b) => b.status === statusFilter);
   }, [bookings, statusFilter]);
+
+  const bookingMediaMap = useMemo(
+    () =>
+      assignUniqueEventMedia(
+        visibleBookings.map((b) => ({
+          id: b.id,
+          code: b.event.code,
+          name: b.event.name,
+          category: b.event.category,
+        })),
+      ),
+    [visibleBookings],
+  );
 
   return (
     <div className="space-y-6">
@@ -138,12 +151,7 @@ export function MyBookingsPage() {
       {query.isSuccess && visibleBookings.length > 0 && (
         <ul className="space-y-4">
           {visibleBookings.map((booking) => {
-            const media = getEventMedia({
-              id: booking.eventId,
-              code: booking.event.code,
-              name: booking.event.name,
-              category: booking.event.category,
-            });
+            const media = bookingMediaMap.get(booking.id)!;
             return (
               <li
                 key={booking.id}

@@ -23,9 +23,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="relative z-10 max-w-md space-y-6">
-          <span className="inline-flex items-center rounded-full bg-white/10 border border-white/20 px-3 py-1 text-xs font-semibold text-violet-100">
-            Zero-Oversell Live Ticketing
-          </span>
           <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
             Discover live concerts, summits, sports, and theatre in seconds.
           </h2>
@@ -34,7 +31,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
               <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/40 text-xs font-bold">
                 ✓
               </span>
-              <span>Atomic real-time seat locks protect every reservation.</span>
+              <span>Live seat availability updates as tickets are reserved.</span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/40 text-xs font-bold">

@@ -82,7 +82,7 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/info/how-it-works" className="hover:text-white transition-colors">
-                  Concurrency &amp; Trust
+                  How Booking Works
                 </Link>
               </li>
               <li>

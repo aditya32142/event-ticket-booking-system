@@ -5,7 +5,7 @@ import { Badge } from '../../components/Badge';
 import { Footer } from '../../components/Footer';
 import { HeroCarousel } from '../../components/HeroCarousel';
 import { PublicNavbar } from '../../components/PublicNavbar';
-import { CATEGORY_SHOWCASE, getEventMedia } from '../../lib/eventMedia';
+import { assignUniqueEventMedia, CATEGORY_SHOWCASE } from '../../lib/eventMedia';
 import { formatInr } from '../../lib/money';
 
 interface ShowcaseEventPreview {
@@ -114,6 +114,11 @@ export function PublicHomePage() {
       return true;
     });
   }, [selectedCategory, searchText]);
+
+  const highlightMediaMap = useMemo(
+    () => assignUniqueEventMedia(filteredHighlights),
+    [filteredHighlights],
+  );
 
   const chooseCategory = (category: '' | EventCategory) => {
     setSelectedCategory(category);
@@ -243,12 +248,7 @@ export function PublicHomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredHighlights.map((item) => {
-              const media = getEventMedia({
-                id: item.id,
-                code: item.code,
-                name: item.name,
-                category: item.category,
-              });
+              const media = highlightMediaMap.get(item.id)!;
               return (
                 <article
                   key={item.id}
