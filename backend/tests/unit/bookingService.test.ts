@@ -84,4 +84,28 @@ describe('Money & BookingService boundaries (BK-03, BK-11, BK-12)', () => {
     expect(result.status).toBe('confirmed');
     expect(result.canCancel).toBe(true);
   });
+
+  it('CAN-06: rejects cancel at exact event start time (409 EVENT_STARTED) and allows 1s before', async () => {
+    const frozenNow = new Date('2026-12-20T10:00:00.000Z');
+    const fakeRunner: TransactionRunner = {
+      async run(fn) {
+        const tx: BookingTxRepository = {
+          reserveEventSeats: () => Promise.resolve(null),
+          findEventForFailureReason: () => Promise.resolve(null),
+          createBooking: () => Promise.reject(new Error('not used')),
+        };
+        return fn(tx);
+      },
+    };
+    const service = new BookingService(fakeRunner, { now: () => frozenNow });
+
+    await expect(service.cancel('user-1', 'bk-now')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EVENT_STARTED',
+    } satisfies Partial<ConflictError>);
+
+    const cancelled = await service.cancel('user-1', 'bk-ahead');
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.canCancel).toBe(false);
+  });
 });

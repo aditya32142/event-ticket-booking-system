@@ -138,4 +138,8 @@ export class BookingService {
       };
     });
   }
+
+  cancel(_userId: string, _bookingId: string): Promise<BookingDTO> {
+    return Promise.reject(new Error('BookingService.cancel not implemented'));
+  }
 }
