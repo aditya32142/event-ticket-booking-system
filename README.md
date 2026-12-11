@@ -7,6 +7,16 @@ A full-stack, concurrency-safe event discovery and ticket booking platform built
 
 ---
 
+## Live Deployment
+
+| Service | Platform | Live URL |
+| :--- | :--- | :--- |
+| **Frontend Web App** | Vercel | https://geteventix.vercel.app/ |
+| **Backend REST API** | Render | https://event-ticket-booking-api-oa92.onrender.com/api |
+| **API Health & DB Readiness** | Render + Neon PostgreSQL | https://event-ticket-booking-api-oa92.onrender.com/api/health/ready |
+
+> **Cold-Start Note:** The backend runs on Render's free tier and Neon serverless PostgreSQL; after periods of inactivity, the first request may take 30–50 seconds to wake up (the frontend shows an automatic wake-up banner during cold starts).
+
 ## Reviewer Quick Tour
 
 - **Specification & Traceability:** [docs/MASTER_PLAN.md.md](docs/MASTER_PLAN.md.md)
@@ -14,9 +24,7 @@ A full-stack, concurrency-safe event discovery and ticket booking platform built
 - **Automated Test & Coverage Report:** [docs/test-report/REPORT.md](docs/test-report/REPORT.md)
 - **AI Compliance Log & Raw Transcripts:** [docs/ai-log.md](docs/ai-log.md) and [prompts/](prompts/)
 - **UI Design References:** [docs/design/](docs/design/)
-- **Deployment Configs (Ready for P6 Live Deployment):** [render.yaml](render.yaml) (Backend Web Service) and [frontend/vercel.json](frontend/vercel.json) (Vercel SPA Rewrites)
-
-> **Live Deployment Status:** Production configs ([render.yaml](render.yaml), [frontend/vercel.json](frontend/vercel.json)) and health readiness probes (`/api/health`, `/api/health/ready`) are verified locally; live Render + Neon PostgreSQL + Vercel URLs are provisioned in the deployment step (`P6`) once platform credentials are connected.
+- **Deployment Configs:** [render.yaml](render.yaml) (Backend Web Service) and [frontend/vercel.json](frontend/vercel.json) (Vercel SPA Rewrites)
 
 ---
 
