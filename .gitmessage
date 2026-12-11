@@ -1,0 +1,9 @@
+# <type>(<scope>): <TAG - behaviour>
+# Types: test, feat, fix, refactor, chore, docs, ci
+# Scopes: auth, events, bookings, search, db, ui, backend, frontend, ci
+# Example: test(bookings): RED - reject booking when tickets exceed seats available
+#
+# Matrix ID and real failure line (for RED) or minimal change + full suite passes (for GREEN):
+
+
+Co-authored-by: Gemini <noreply@google.com>
