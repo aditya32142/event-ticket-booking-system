@@ -262,7 +262,7 @@ describe('Events Search API (SRCH-01 to SRCH-15)', () => {
       { minPrice: '10', maxPrice: '5' },
       { dateFrom: daysFromNowIso(5), dateTo: daysFromNowIso(2) },
       { minPrice: 'abc' },
-      { category: 'festival' },
+      { category: 'invalid slug!' },
       { unknownParam: '123' },
     ];
 
