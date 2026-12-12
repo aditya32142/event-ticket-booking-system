@@ -68,8 +68,9 @@ export function uploadEventImage(
   });
 }
 
-export function deleteEvent(id: string): Promise<void> {
-  return apiRequest<void>(`/events/${id}`, { method: 'DELETE' });
+export function deleteEvent(id: string, confirmCancelledCleanup = false): Promise<void> {
+  const query = confirmCancelledCleanup ? '?confirmCancelledCleanup=true' : '';
+  return apiRequest<void>(`/events/${id}${query}`, { method: 'DELETE' });
 }
 
 export function addEventSeats(id: string, seats: number): Promise<EventDTO> {

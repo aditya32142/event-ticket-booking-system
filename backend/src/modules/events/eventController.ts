@@ -50,9 +50,10 @@ export class EventController {
     res.status(200).json({ data: updated });
   };
 
-  remove = async (_req: Request, res: Response): Promise<void> => {
+  remove = async (req: Request, res: Response): Promise<void> => {
     const { id } = res.locals.params as { id: string };
-    await this.eventService.deleteEvent(id);
+    const confirmCancelledCleanup = req.query.confirmCancelledCleanup === 'true';
+    await this.eventService.deleteEvent(id, { confirmCancelledCleanup });
     res.status(204).send();
   };
 

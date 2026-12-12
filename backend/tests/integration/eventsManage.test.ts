@@ -203,15 +203,16 @@ describe('Events Update, Delete & Add Seats API (EVT-15 to EVT-27, AUTHZ-08)', (
     expect(listRes.body.data).toEqual([]);
   });
 
-  it('EVT-21: deleting an event with bookings (even cancelled) fails with 409 EVENT_HAS_BOOKINGS', async () => {
-    const created = await createEventViaApi({ code: 'EV-KEEP' });
+  it('EVT-21: blocks deletion when CONFIRMED bookings exist, requires confirmation for CANCELLED-only bookings, and deletes cancelled history transactionally when confirmed', async () => {
+    const cancelledEvent = await createEventViaApi({ code: 'EV-CANCELLED-DEL' });
+    const confirmedEvent = await createEventViaApi({ code: 'EV-CONFIRMED-KEEP' });
     const user = await db.prisma.user.create({
       data: { name: 'Asha', email: 'asha@example.com', passwordHash: 'hash' },
     });
     await db.prisma.booking.create({
       data: {
         userId: user.id,
-        eventId: created.id,
+        eventId: cancelledEvent.id,
         tickets: 1,
         unitPrice: '100.00',
         totalPrice: '100.00',
@@ -219,15 +220,43 @@ describe('Events Update, Delete & Add Seats API (EVT-15 to EVT-27, AUTHZ-08)', (
         cancelledAt: new Date(),
       },
     });
+    await db.prisma.booking.create({
+      data: {
+        userId: user.id,
+        eventId: confirmedEvent.id,
+        tickets: 1,
+        unitPrice: '100.00',
+        totalPrice: '100.00',
+        status: 'CONFIRMED',
+      },
+    });
 
-    const delRes = await request(app)
-      .delete(`/api/events/${created.id}`)
+    // Confirmed bookings always block deletion even with confirmCancelledCleanup=true
+    const blockedRes = await request(app)
+      .delete(`/api/events/${confirmedEvent.id}?confirmCancelledCleanup=true`)
       .set('Authorization', `Bearer ${adminToken}`);
+    expect(blockedRes.status).toBe(409);
+    expect(blockedRes.body.error.code).toBe('EVENT_HAS_BOOKINGS');
 
-    expect(delRes.status).toBe(409);
-    expect(delRes.body.error.code).toBe('EVENT_HAS_BOOKINGS');
+    // Cancelled-only bookings require explicit confirmation first
+    const confirmNeededRes = await request(app)
+      .delete(`/api/events/${cancelledEvent.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(confirmNeededRes.status).toBe(409);
+    expect(confirmNeededRes.body.error.code).toBe('EVENT_HAS_CANCELLED_BOOKINGS');
+
+    // Explicit confirmation deletes the event and its cancelled booking records transactionally
+    const delRes = await request(app)
+      .delete(`/api/events/${cancelledEvent.id}?confirmCancelledCleanup=true`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delRes.status).toBe(204);
+
+    // Remaining event and its confirmed booking are preserved
     expect(await db.prisma.event.count()).toBe(1);
     expect(await db.prisma.booking.count()).toBe(1);
+    const remainingBooking = await db.prisma.booking.findFirst();
+    expect(remainingBooking?.eventId).toBe(confirmedEvent.id);
+    expect(remainingBooking?.status).toBe('CONFIRMED');
   });
 
   it('EVT-22: deleting an unknown event returns 404 EVENT_NOT_FOUND', async () => {

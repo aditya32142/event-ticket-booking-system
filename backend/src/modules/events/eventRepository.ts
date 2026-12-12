@@ -235,22 +235,61 @@ export class PrismaEventRepository implements EventRepository {
     }
   }
 
-  async delete(id: string): Promise<void> {
-    try {
-      await this.prisma.event.delete({ where: { id } });
-    } catch (err) {
-      const code = getPrismaErrorCode(err);
-      if (code === 'P2025') {
+  async delete(id: string, options?: { confirmCancelledCleanup?: boolean }): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.event.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) {
         throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
       }
-      if (code === 'P2003') {
+
+      const confirmedCount = await tx.booking.count({
+        where: { eventId: id, status: 'CONFIRMED' },
+      });
+      if (confirmedCount > 0) {
         throw new ConflictError(
           'EVENT_HAS_BOOKINGS',
-          'Cannot delete an event that has existing bookings',
+          'Cannot delete an event that has confirmed bookings',
         );
       }
-      throw err;
-    }
+
+      const cancelledBookings = await tx.booking.findMany({
+        where: { eventId: id, status: 'CANCELLED' },
+        select: { id: true },
+      });
+
+      if (cancelledBookings.length > 0 && !options?.confirmCancelledCleanup) {
+        throw new ConflictError(
+          'EVENT_HAS_CANCELLED_BOOKINGS',
+          `This event has ${cancelledBookings.length} cancelled booking record${cancelledBookings.length === 1 ? '' : 's'}. Confirm permanent removal of cancelled history to delete this event.`,
+        );
+      }
+
+      if (cancelledBookings.length > 0) {
+        const cancelledIds = cancelledBookings.map((b) => b.id);
+        await tx.bookingTicket.deleteMany({
+          where: { bookingId: { in: cancelledIds } },
+        });
+        await tx.booking.deleteMany({
+          where: { id: { in: cancelledIds } },
+        });
+      }
+
+      try {
+        await tx.event.delete({ where: { id } });
+      } catch (err) {
+        const code = getPrismaErrorCode(err);
+        if (code === 'P2025') {
+          throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+        }
+        if (code === 'P2003') {
+          throw new ConflictError(
+            'EVENT_HAS_BOOKINGS',
+            'Cannot delete an event that has existing bookings',
+          );
+        }
+        throw err;
+      }
+    });
   }
 
   async addSeats(id: string, seats: number): Promise<EventDTO> {

@@ -62,7 +62,7 @@ export interface EventRepository {
   listUpcoming(now: Date): Promise<EventDTO[]>;
   search(query: SearchEventsQuery, now: Date): Promise<EventDTO[]>;
   update(id: string, input: UpdateEventInput): Promise<EventDTO>;
-  delete(id: string): Promise<void>;
+  delete(id: string, options?: { confirmCancelledCleanup?: boolean }): Promise<void>;
   addSeats(id: string, seats: number): Promise<EventDTO>;
   getSeats?(eventId: string): Promise<EventSeatsPayloadDTO>;
   configureSeatLayout?(
@@ -170,8 +170,8 @@ export class EventService {
     return updated;
   }
 
-  async deleteEvent(id: string): Promise<void> {
-    await this.repo.delete(id);
+  async deleteEvent(id: string, options?: { confirmCancelledCleanup?: boolean }): Promise<void> {
+    await this.repo.delete(id, options);
     await this.notifyAdminsSafely(
       'Event removed',
       `Event ${id} was deleted from Eventix.`,
