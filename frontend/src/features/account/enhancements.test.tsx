@@ -367,7 +367,7 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
     await user.click(await screen.findByRole('button', { name: new RegExp(eventOpen.name, 'i') }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
-    // Navigate back to My Account and save optional username
+    // Navigate back to My Account (read-only by default, no always-visible Upload Photo)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i }));
     await user.click(
       within(screen.getByRole('navigation', { name: /main navigation/i })).getByRole('link', {
@@ -375,12 +375,26 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
       }),
     );
 
-    await user.type(await screen.findByLabelText(/username \(optional\)/i), 'asha_rock');
-    await user.click(screen.getByRole('button', { name: /save profile/i }));
+    expect(screen.queryByRole('button', { name: /save changes/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/change profile photo/i)).not.toBeInTheDocument();
 
-    expect(await screen.findByText(/profile settings saved/i)).toBeInTheDocument();
+    // Click Edit Profile -> Cancel discards unsaved edits
+    await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+    expect(screen.getByLabelText(/change profile photo/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/full name/i)).toBeDisabled();
+    expect(screen.getByLabelText(/email address/i)).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/^username$/i), 'discard_me');
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }));
+    expect(screen.queryByText('discard_me')).not.toBeInTheDocument();
+
+    // Click Edit Profile again -> Save Changes persists username
+    await user.click(screen.getByRole('button', { name: /edit profile/i }));
+    await user.type(screen.getByLabelText(/^username$/i), 'asha_rock');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(await screen.findByText(/profile updated successfully/i)).toBeInTheDocument();
     expect(screen.getAllByText('asha_rock').length).toBeGreaterThan(0);
-    // Full name remains preserved
     expect(screen.getByText(`Full name: ${userAsha.name}`)).toBeInTheDocument();
   });
 });

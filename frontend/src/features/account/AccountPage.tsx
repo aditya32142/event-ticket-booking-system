@@ -52,10 +52,19 @@ function readAndResizeAvatar(file: File): Promise<string> {
   });
 }
 
+function PencilIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+    </svg>
+  );
+}
+
 export function AccountPage() {
   const { user, updateUser } = useAuth();
   const { showToast } = useToast();
 
+  const [isEditing, setIsEditing] = useState(false);
   const [usernameDraft, setUsernameDraft] = useState(user?.username ?? '');
   const [avatarDraft, setAvatarDraft] = useState<string | null>(user?.avatarUrl ?? null);
   const [usernameError, setUsernameError] = useState<string | null>(null);
@@ -85,7 +94,8 @@ export function AccountPage() {
       setAvatarDraft(data.user.avatarUrl ?? null);
       setUsernameError(null);
       setProfileError(null);
-      showToast('Profile settings saved.', 'success');
+      setIsEditing(false);
+      showToast('Profile updated successfully.', 'success');
     },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -113,12 +123,29 @@ export function AccountPage() {
     (followsQuery.data?.eventIds.length ?? 0) + (followsQuery.data?.organizers.length ?? 0);
 
   const displayName = getDisplayName(user);
+  const shownAvatar = isEditing ? avatarDraft : (user?.avatarUrl ?? null);
   const initials = (user?.name ?? 'User')
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('');
+
+  function startEditing() {
+    setUsernameDraft(user?.username ?? '');
+    setAvatarDraft(user?.avatarUrl ?? null);
+    setUsernameError(null);
+    setProfileError(null);
+    setIsEditing(true);
+  }
+
+  function cancelEditing() {
+    setUsernameDraft(user?.username ?? '');
+    setAvatarDraft(user?.avatarUrl ?? null);
+    setUsernameError(null);
+    setProfileError(null);
+    setIsEditing(false);
+  }
 
   async function handleAvatarFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -165,7 +192,7 @@ export function AccountPage() {
             My Account
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Customize your avatar and optional username, and review your account summary.
+            View and manage your profile details, active passes, and shortcuts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -185,21 +212,39 @@ export function AccountPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-        {/* Profile Card + Editable Avatar & Optional Username */}
+        {/* Profile Card */}
         <section
           aria-label="Account profile details"
-          className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col justify-between overflow-hidden"
+          className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col overflow-hidden"
         >
           <div className="bg-gradient-to-r from-white via-violet-50/55 to-indigo-50/75 border-b border-slate-100 p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 text-xl font-extrabold text-white shadow-sm overflow-hidden">
-                  {avatarDraft ? (
-                    <img src={avatarDraft} alt={displayName} className="h-full w-full object-cover" />
-                  ) : (
-                    initials
+                <div className="relative shrink-0">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 text-xl font-extrabold text-white shadow-sm overflow-hidden">
+                    {shownAvatar ? (
+                      <img src={shownAvatar} alt={displayName} className="h-full w-full object-cover" />
+                    ) : (
+                      initials
+                    )}
+                  </div>
+                  {isEditing && (
+                    <label
+                      title="Change profile photo"
+                      className="absolute -bottom-1.5 -right-1.5 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-violet-600 text-white shadow-sm hover:bg-violet-700 cursor-pointer transition-colors"
+                    >
+                      <PencilIcon className="h-3.5 w-3.5" />
+                      <input
+                        type="file"
+                        aria-label="Change profile photo"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        onChange={(e) => void handleAvatarFileChange(e)}
+                        className="sr-only"
+                      />
+                    </label>
                   )}
                 </div>
+
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2 className="text-xl font-extrabold text-slate-900 leading-tight truncate">
@@ -210,112 +255,170 @@ export function AccountPage() {
                     </Badge>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600">
-                    {user?.username ? `Full name: ${user.name}` : 'Signed-in Eventix profile'}
+                    {user?.username ? `Full name: ${user.name}` : 'Eventix member profile'}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-colors">
-                  Upload Photo
-                  <input
-                    type="file"
-                    aria-label="Upload profile picture"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    onChange={(e) => void handleAvatarFileChange(e)}
-                    className="sr-only"
-                  />
-                </label>
-                {avatarDraft && (
-                  <button
-                    type="button"
-                    onClick={() => setAvatarDraft(null)}
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
+              {!isEditing && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={startEditing}
+                  className="self-start sm:self-auto px-3.5 py-2 text-xs"
+                >
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  <span>Edit Profile</span>
+                </Button>
+              )}
             </div>
           </div>
 
-          <form onSubmit={handleProfileSubmit} noValidate className="p-6 space-y-5 flex-1">
-            <div className="rounded-xl border border-violet-200/80 bg-violet-50/35 p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-                <div className="flex-1">
-                  <Input
-                    label="Username (optional)"
-                    placeholder="e.g. aditya_live"
-                    value={usernameDraft}
-                    onChange={(e) => setUsernameDraft(e.target.value)}
-                    error={usernameError ?? undefined}
-                    maxLength={30}
-                  />
-                </div>
-                <Button type="submit" disabled={profileMutation.isPending}>
-                  {profileMutation.isPending ? 'Saving...' : 'Save Profile'}
-                </Button>
-              </div>
-              <p className="text-xs text-slate-500">
-                Once set, your username is shown across the portal instead of your full name. Event
-                tickets and QR passes always display your account full name.
-              </p>
+          <form onSubmit={handleProfileSubmit} noValidate className="p-6 flex-1 flex flex-col justify-between gap-6">
+            <div className="space-y-5">
               {profileError && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
                 >
                   {profileError}
                 </div>
               )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {isEditing ? (
+                  <div className="sm:col-span-2 space-y-2">
+                    <Input
+                      label="Username"
+                      placeholder="e.g. aditya_live"
+                      value={usernameDraft}
+                      onChange={(e) => setUsernameDraft(e.target.value)}
+                      error={usernameError ?? undefined}
+                      maxLength={30}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-slate-500">
+                        Optional. Shown across Eventix instead of your full name (tickets still display your full name).
+                      </p>
+                      {avatarDraft && (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarDraft(null)}
+                          className="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                        >
+                          Remove photo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Username
+                    </p>
+                    <p className="mt-1.5 text-sm font-bold text-slate-900">
+                      {user?.username || 'Not set'}
+                    </p>
+                  </div>
+                )}
+
+                {isEditing ? (
+                  <Input
+                    label="Full Name"
+                    value={user?.name ?? ''}
+                    disabled
+                    readOnly
+                    className="bg-slate-100 text-slate-500 cursor-not-allowed"
+                  />
+                ) : (
+                  <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Full Name
+                    </p>
+                    <p className="mt-1.5 text-sm font-bold text-slate-900">{user?.name}</p>
+                  </div>
+                )}
+
+                {isEditing ? (
+                  <Input
+                    label="Email Address"
+                    value={user?.email ?? ''}
+                    disabled
+                    readOnly
+                    className="bg-slate-100 text-slate-500 cursor-not-allowed"
+                  />
+                ) : (
+                  <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Email Address
+                    </p>
+                    <p className="mt-1.5 text-sm font-bold text-slate-900 break-all">{user?.email}</p>
+                  </div>
+                )}
+
+                {isEditing ? (
+                  <Input
+                    label="Account Role"
+                    value={user?.role === 'admin' ? 'Administrator' : 'Customer'}
+                    disabled
+                    readOnly
+                    className="bg-slate-100 text-slate-500 cursor-not-allowed"
+                  />
+                ) : (
+                  <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Account Role
+                    </p>
+                    <p className="mt-1.5 text-sm font-bold text-slate-900 capitalize">{user?.role}</p>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Active Tickets Held
+                  </p>
+                  <p className="mt-1.5 text-sm font-bold text-slate-900">
+                    {bookingsQuery.isLoading
+                      ? '—'
+                      : `${totalTickets} ${totalTickets === 1 ? 'pass' : 'passes'}`}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Confirmed Spend
+                  </p>
+                  <p className="mt-1.5 text-sm font-bold text-violet-700">
+                    {bookingsQuery.isLoading ? '—' : formatInrNumeric(totalSpent)}
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2 rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Followed Events &amp; Organizers
+                  </p>
+                  <p className="mt-1.5 text-sm font-bold text-slate-900">
+                    {followsQuery.isLoading ? '—' : `${followedCount} followed`}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Full Name (Non-editable)
-                </p>
-                <p className="mt-1.5 text-sm font-bold text-slate-900">{user?.name}</p>
+            {isEditing && (
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={cancelEditing}
+                  disabled={profileMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={profileMutation.isPending}>
+                  {profileMutation.isPending ? 'Saving...' : 'Save Changes'}
+                </Button>
               </div>
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Email Address (Non-editable)
-                </p>
-                <p className="mt-1.5 text-sm font-bold text-slate-900 break-all">{user?.email}</p>
-              </div>
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Account Role
-                </p>
-                <p className="mt-1.5 text-sm font-bold text-slate-900 capitalize">{user?.role}</p>
-              </div>
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Active Tickets Held
-                </p>
-                <p className="mt-1.5 text-sm font-bold text-slate-900">
-                  {bookingsQuery.isLoading
-                    ? '—'
-                    : `${totalTickets} ${totalTickets === 1 ? 'pass' : 'passes'}`}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Confirmed Spend
-                </p>
-                <p className="mt-1.5 text-sm font-bold text-violet-700">
-                  {bookingsQuery.isLoading ? '—' : formatInrNumeric(totalSpent)}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Followed Events &amp; Organizers
-                </p>
-                <p className="mt-1.5 text-sm font-bold text-slate-900">
-                  {followsQuery.isLoading ? '—' : `${followedCount} followed`}
-                </p>
-              </div>
-            </div>
+            )}
           </form>
         </section>
 
