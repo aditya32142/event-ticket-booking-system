@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import type { EventCategory, EventDTO } from '../../api/types';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { EventImage } from '../../components/EventImage';
 import { getBookability } from '../../lib/bookability';
 import { formatLocalDateTime } from '../../lib/dates';
 import { getEventMedia, type EventMediaItem } from '../../lib/eventMedia';
@@ -33,7 +33,6 @@ export function EventCard({
   onBook: (event: EventDTO) => void;
   onDetails?: (event: EventDTO) => void;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
   const state = getBookability(event, now);
   const fewSeatsLeft = state === 'available' && event.seatsAvailable <= 5;
   const media = mediaOverride ?? getEventMedia(event);
@@ -44,16 +43,14 @@ export function EventCard({
   return (
     <article className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-violet-200">
       <div>
-        <div className={`relative aspect-[16/9] w-full overflow-hidden bg-gradient-to-br ${media.gradient}`}>
-          {!imgFailed && (
-            <img
-              src={media.src}
-              alt={media.alt}
-              onError={() => setImgFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
-            />
-          )}
+        <div className="relative aspect-[16/9] w-full overflow-hidden">
+          <EventImage
+            src={media.src}
+            alt={media.alt}
+            gradient={media.gradient}
+            className="h-full w-full"
+            imgClassName="transition-transform duration-300 group-hover:scale-105"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
           <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
             <Badge tone={CATEGORY_TONES[event.category]}>{event.category}</Badge>

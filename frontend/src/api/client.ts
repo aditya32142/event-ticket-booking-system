@@ -29,6 +29,21 @@ function readStoredAuthToken(): string | null {
 let authTokenGetter: () => string | null = readStoredAuthToken;
 let unauthorizedHandler: () => void = () => {};
 let slowRequestHandler: (isSlow: boolean) => void = () => {};
+let activeSlowRequests = 0;
+
+function updateSlowState(delta: 1 | -1) {
+  activeSlowRequests = Math.max(0, activeSlowRequests + delta);
+  slowRequestHandler(activeSlowRequests > 0);
+}
+
+const MAX_GET_RETRIES = 2;
+const RETRY_BASE_DELAY_MS = 400;
+const RETRYABLE_GATEWAY_STATUSES = new Set([502, 503, 504]);
+const OFFLINE_MESSAGE = 'Unable to connect. Please check your internet connection or try again.';
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 export function getAuthToken(): string | null {
   return authTokenGetter();
@@ -53,9 +68,8 @@ export async function apiRequest<T>(
   } = {},
 ): Promise<T> {
   const { method = 'GET', body, skipAuthRedirect = false } = options;
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
-  const slowTimerId = window.setTimeout(() => slowRequestHandler(true), 4_000);
+  const canRetry = method === 'GET';
+  const maxAttempts = canRetry ? MAX_GET_RETRIES + 1 : 1;
 
   const headers: Record<string, string> = {};
   const token = authTokenGetter();
@@ -66,44 +80,78 @@ export async function apiRequest<T>(
     headers['Content-Type'] = 'application/json';
   }
 
+  let slowMarked = false;
+  const slowTimerId = window.setTimeout(() => {
+    slowMarked = true;
+    updateSlowState(1);
+  }, 3_500);
+
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
 
-    if (response.status === 204) {
-      return undefined as T;
-    }
+      try {
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+          method,
+          headers,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: controller.signal,
+        });
 
-    const json = (await response.json().catch(() => null)) as
-      | { data: T }
-      | ApiErrorEnvelope
-      | null;
+        if (response.status === 204) {
+          return undefined as T;
+        }
 
-    if (!response.ok) {
-      if (response.status === 401 && !skipAuthRedirect) {
-        unauthorizedHandler();
+        const json = (await response.json().catch(() => null)) as
+          | { data: T }
+          | ApiErrorEnvelope
+          | null;
+
+        if (!response.ok) {
+          if (RETRYABLE_GATEWAY_STATUSES.has(response.status) && attempt < maxAttempts - 1) {
+            await delay(RETRY_BASE_DELAY_MS * 2 ** attempt);
+            continue;
+          }
+          if (response.status === 401 && !skipAuthRedirect) {
+            unauthorizedHandler();
+          }
+          if (RETRYABLE_GATEWAY_STATUSES.has(response.status)) {
+            throw new ApiError(response.status, 'SERVER_UNAVAILABLE', OFFLINE_MESSAGE);
+          }
+          const errObj = json && 'error' in json ? json.error : null;
+          throw new ApiError(
+            response.status,
+            errObj?.code ?? 'REQUEST_FAILED',
+            errObj?.message ?? `Request failed with status ${response.status}`,
+            errObj?.details,
+          );
+        }
+
+        if (!json || !('data' in json)) {
+          throw new ApiError(response.status, 'INVALID_RESPONSE', 'Unexpected server response');
+        }
+
+        return json.data;
+      } catch (err) {
+        if (err instanceof ApiError) {
+          throw err;
+        }
+        if (attempt < maxAttempts - 1) {
+          await delay(RETRY_BASE_DELAY_MS * 2 ** attempt);
+          continue;
+        }
+        throw new ApiError(0, 'NETWORK_UNAVAILABLE', OFFLINE_MESSAGE);
+      } finally {
+        window.clearTimeout(timeoutId);
       }
-      const errObj = json && 'error' in json ? json.error : null;
-      throw new ApiError(
-        response.status,
-        errObj?.code ?? 'REQUEST_FAILED',
-        errObj?.message ?? `Request failed with status ${response.status}`,
-        errObj?.details,
-      );
     }
 
-    if (!json || !('data' in json)) {
-      throw new ApiError(response.status, 'INVALID_RESPONSE', 'Unexpected server response');
-    }
-
-    return json.data;
+    throw new ApiError(0, 'NETWORK_UNAVAILABLE', OFFLINE_MESSAGE);
   } finally {
-    window.clearTimeout(timeoutId);
     window.clearTimeout(slowTimerId);
-    slowRequestHandler(false);
+    if (slowMarked) {
+      updateSlowState(-1);
+    }
   }
 }

@@ -8,8 +8,12 @@ export function AuthShell({ children }: { children: ReactNode }) {
       {/* Left Brand Showcase Panel */}
       <aside className="hidden lg:flex relative flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white">
         <img
-          src="/images/hero/concert-banner.jpg"
+          src="/images/hero/concert-banner.webp"
           alt="Live concert stage lighting and audience"
+          width={1400}
+          height={933}
+          decoding="async"
+          fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div

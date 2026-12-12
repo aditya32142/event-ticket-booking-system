@@ -86,6 +86,9 @@ export function HeroCarousel({
           <img
             src={prevSlide.image}
             alt=""
+            width={1400}
+            height={600}
+            decoding="async"
             className="h-full w-full object-cover"
             loading="lazy"
           />
@@ -107,6 +110,11 @@ export function HeroCarousel({
               <img
                 src={slide.image}
                 alt={slide.title}
+                width={1400}
+                height={600}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={idx === 0 ? 'high' : 'low'}
                 className="h-full w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#120d26]/92 via-[#1e1640]/72 to-transparent" />
