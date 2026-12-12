@@ -65,9 +65,7 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
         const parsedCapacity = Number(totalSeats);
         return updateEvent(event.id, {
           ...payload,
-          ...(!event.hasAssignedSeating && Number.isInteger(parsedCapacity)
-            ? { totalSeats: parsedCapacity }
-            : {}),
+          ...(Number.isInteger(parsedCapacity) ? { totalSeats: parsedCapacity } : {}),
         });
       }
       return createEvent({
@@ -112,7 +110,7 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
       { code, name, venue, category, dateTimeLocal, ticketPrice, seatsAvailable },
       !isEdit,
     );
-    if (isEdit && event && !event.hasAssignedSeating) {
+    if (isEdit && event) {
       const bookedCount = event.totalSeats - event.seatsAvailable;
       const cap = Number(totalSeats);
       if (!Number.isInteger(cap) || cap < bookedCount) {
@@ -267,32 +265,24 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
       </div>
 
       {isEdit && event ? (
-        event.hasAssignedSeating ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
-            <p className="font-semibold">
-              Seats: {event.seatsAvailable} / {event.totalSeats}
-            </p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Assigned-seating capacity is configured in Manage seats.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            <Input
-              label="Total seat capacity"
-              type="number"
-              min={event.totalSeats - event.seatsAvailable}
-              step="1"
-              value={totalSeats}
-              onChange={(e) => setTotalSeats(e.target.value)}
-              error={errors.totalSeats}
-            />
-            <p className="text-xs text-slate-500">
-              Already booked: {event.totalSeats - event.seatsAvailable} · Currently available:{' '}
-              {event.seatsAvailable}
-            </p>
-          </div>
-        )
+        <div className="space-y-1.5">
+          <Input
+            label="Total seat capacity"
+            type="number"
+            min={event.totalSeats - event.seatsAvailable}
+            step="1"
+            value={totalSeats}
+            onChange={(e) => setTotalSeats(e.target.value)}
+            error={errors.totalSeats}
+          />
+          <p className="text-xs text-slate-500">
+            Already booked: {event.totalSeats - event.seatsAvailable} · Currently available:{' '}
+            {event.seatsAvailable}
+            {event.hasAssignedSeating
+              ? ' · Seat layout adjusts automatically when capacity changes.'
+              : ''}
+          </p>
+        </div>
       ) : (
         <Input
           label="Initial seats"

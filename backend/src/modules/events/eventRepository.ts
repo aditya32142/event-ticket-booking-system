@@ -2,6 +2,7 @@ import { getPrismaErrorCode } from '../../db/prismaErrors.js';
 import { ConflictError, NotFoundError } from '../../domain/errors.js';
 import { Prisma, type Event, type PrismaClient } from '../../generated/prisma/client.js';
 import { toCategoryEnum, toEventDto } from './eventMappers.js';
+import { planDynamicSeatAdjustment } from './seatCapacityHelper.js';
 import type {
   ConfigureSeatLayoutInput,
   CreateEventInput,
@@ -121,14 +122,66 @@ export class PrismaEventRepository implements EventRepository {
         }
 
         let capacityUpdate: { totalSeats: number; seatsAvailable: number } | undefined;
-        if (input.totalSeats !== undefined) {
-          if (existing.hasAssignedSeating && input.totalSeats !== existing.totalSeats) {
-            throw new ConflictError(
-              'ASSIGNED_SEATING_EVENT',
-              'Seat capacity for assigned-seating events is managed in Manage Seats',
-            );
-          }
-          if (!existing.hasAssignedSeating) {
+        if (input.totalSeats !== undefined && input.totalSeats !== existing.totalSeats) {
+          if (existing.hasAssignedSeating) {
+            let categories = await tx.eventSeatCategory.findMany({
+              where: { eventId: id },
+              orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }],
+              select: { id: true, name: true },
+            });
+            if (categories.length === 0) {
+              const createdCat = await tx.eventSeatCategory.create({
+                data: {
+                  eventId: id,
+                  name: 'Regular',
+                  price: input.ticketPrice.toFixed(2),
+                  color: '#64748b',
+                  sortOrder: 0,
+                },
+                select: { id: true, name: true },
+              });
+              categories = [createdCat];
+            }
+
+            const existingSeats = await tx.eventSeat.findMany({
+              where: { eventId: id },
+              select: {
+                id: true,
+                categoryId: true,
+                rowLabel: true,
+                seatNumber: true,
+                seatLabel: true,
+                status: true,
+              },
+            });
+
+            const plan = planDynamicSeatAdjustment(existingSeats, categories, input.totalSeats);
+            if (plan.seatsToDelete.length > 0) {
+              await tx.eventSeat.deleteMany({
+                where: { eventId: id, id: { in: plan.seatsToDelete } },
+              });
+            }
+            if (plan.seatsToCreate.length > 0) {
+              await tx.eventSeat.createMany({
+                data: plan.seatsToCreate.map((s) => ({
+                  eventId: id,
+                  categoryId: s.categoryId,
+                  rowLabel: s.rowLabel,
+                  seatNumber: s.seatNumber,
+                  seatLabel: s.seatLabel,
+                  status: s.status,
+                })),
+              });
+            }
+
+            const availableCount = await tx.eventSeat.count({
+              where: { eventId: id, status: 'AVAILABLE' },
+            });
+            capacityUpdate = {
+              totalSeats: input.totalSeats,
+              seatsAvailable: availableCount,
+            };
+          } else {
             const bookedCount = existing.totalSeats - existing.seatsAvailable;
             if (input.totalSeats < bookedCount) {
               throw new ConflictError(

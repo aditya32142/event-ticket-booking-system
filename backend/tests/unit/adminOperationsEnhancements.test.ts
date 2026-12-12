@@ -3,6 +3,7 @@ import { createEventSchema, updateEventSchema } from '../../src/modules/events/e
 import { EventService, type EventRepository } from '../../src/modules/events/eventService.js';
 import { NotificationService } from '../../src/modules/notifications/notificationService.js';
 import type { NotificationRepository } from '../../src/modules/notifications/notificationRepository.js';
+import { planDynamicSeatAdjustment } from '../../src/modules/events/seatCapacityHelper.js';
 
 describe('Admin operations & event enhancements (RED)', () => {
   const fixedNow = new Date('2026-12-12T10:00:00.000Z');
@@ -136,5 +137,29 @@ describe('Admin operations & event enhancements (RED)', () => {
     });
 
     expect(notifyAdmins).toHaveBeenCalledTimes(3);
+  });
+
+  it('planDynamicSeatAdjustment adds rows/seats when capacity increases and removes unbooked tail seats when capacity decreases', () => {
+    const categories = [
+      { id: 'cat-reg', name: 'Regular' },
+      { id: 'cat-vip', name: 'VIP' },
+    ];
+    const seats = [
+      { id: 's1', categoryId: 'cat-reg', rowLabel: 'A', seatNumber: 1, seatLabel: 'A1', status: 'BOOKED' as const },
+      { id: 's2', categoryId: 'cat-reg', rowLabel: 'A', seatNumber: 2, seatLabel: 'A2', status: 'AVAILABLE' as const },
+      { id: 's3', categoryId: 'cat-vip', rowLabel: 'B', seatNumber: 1, seatLabel: 'B1', status: 'AVAILABLE' as const },
+      { id: 's4', categoryId: 'cat-vip', rowLabel: 'B', seatNumber: 2, seatLabel: 'B2', status: 'BOOKED' as const },
+    ];
+
+    const grow = planDynamicSeatAdjustment(seats, categories, 6);
+    expect(grow.seatsToDelete).toEqual([]);
+    expect(grow.seatsToCreate).toHaveLength(2);
+    expect(grow.seatsToCreate.map((s) => s.seatLabel)).toEqual(['C1', 'C2']);
+
+    const shrink = planDynamicSeatAdjustment(seats, categories, 3);
+    expect(shrink.seatsToCreate).toEqual([]);
+    expect(shrink.seatsToDelete).toEqual(['s3']); // B2 is BOOKED, so unbooked B1 is removed
+
+    expect(() => planDynamicSeatAdjustment(seats, categories, 1)).toThrow(/booked/i);
   });
 });

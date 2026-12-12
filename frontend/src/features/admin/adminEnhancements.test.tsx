@@ -7,6 +7,8 @@ import { ToastProvider, useToast } from '../../components/Toast';
 import { PortalLayout } from '../../components/PortalLayout';
 import { AccountPage } from '../account/AccountPage';
 import { AuthProvider } from '../auth/AuthContext';
+import { AuthShell } from '../auth/AuthShell';
+import { DemoLoginButtons } from '../auth/DemoLoginButtons';
 import { EventFormDialog } from './EventFormDialog';
 import { ManageSeatsDialog } from './ManageSeatsDialog';
 import { makeFakeJwt } from '../../test/fixtures';
@@ -260,5 +262,83 @@ describe('Admin & Account enhancements (RED)', () => {
         }),
       );
     });
+  });
+
+  it('EventFormDialog allows editing total seat capacity for assigned-seating events too', async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.put('http://localhost:3000/api/events/evt-assigned', async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({
+          data: {
+            id: 'evt-assigned',
+            code: 'CON-ROCK26',
+            name: 'Midnight Symphony',
+            venue: 'JLN Arena',
+            category: 'concert',
+            dateTime: '2026-12-28T18:00:00.000Z',
+            ticketPrice: 999,
+            seatsAvailable: 34,
+            totalSeats: 36,
+            hasAssignedSeating: true,
+          },
+        });
+      }),
+    );
+
+    const Wrapper = makeWrapper('/admin');
+    render(
+      <Wrapper>
+        <EventFormDialog
+          open
+          onOpenChange={() => {}}
+          event={{
+            id: 'evt-assigned',
+            code: 'CON-ROCK26',
+            name: 'Midnight Symphony',
+            venue: 'JLN Arena',
+            category: 'concert',
+            dateTime: '2026-12-28T18:00:00.000Z',
+            ticketPrice: 999,
+            seatsAvailable: 28,
+            totalSeats: 30,
+            hasAssignedSeating: true,
+          }}
+        />
+      </Wrapper>,
+    );
+
+    const capacityInput = screen.getByLabelText(/total seat capacity/i);
+    await userEvent.clear(capacityInput);
+    await userEvent.type(capacityInput, '36');
+    await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(expect.objectContaining({ totalSeats: 36 }));
+    });
+  });
+
+  it('AuthShell uses natural concert photography without heavy purple wash, and DemoLoginButtons show Quick Demo Access with prominent icons', () => {
+    const Wrapper = makeWrapper('/login');
+    render(
+      <Wrapper>
+        <AuthShell>
+          <DemoLoginButtons onError={() => {}} />
+        </AuthShell>
+      </Wrapper>,
+    );
+
+    const bannerImg = document.querySelector('aside img');
+    expect(bannerImg?.className).not.toContain('mix-blend-luminosity');
+    expect(bannerImg?.className).not.toContain('opacity-25');
+
+    expect(screen.getByText(/quick demo access/i)).toBeInTheDocument();
+    const customerBtn = screen.getByRole('button', { name: /test customer/i });
+    const adminBtn = screen.getByRole('button', { name: /test admin/i });
+    expect(customerBtn.className).toContain('bg-violet-600');
+    expect(adminBtn.className).toContain('bg-slate-900');
+    expect(customerBtn.querySelector('svg')).toBeTruthy();
+    expect(adminBtn.querySelector('svg')).toBeTruthy();
   });
 });

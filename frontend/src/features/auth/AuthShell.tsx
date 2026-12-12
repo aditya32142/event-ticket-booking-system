@@ -6,41 +6,48 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-slate-50">
       {/* Left Brand Showcase Panel */}
-      <aside className="hidden lg:flex relative flex-col justify-between overflow-hidden bg-gradient-to-br from-[#130d2b] via-[#271859] to-indigo-800 p-10 text-white">
+      <aside className="hidden lg:flex relative flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white">
         <img
           src="/images/hero/concert-banner.jpg"
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-luminosity"
+          alt="Live concert stage lighting and audience"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/60"
         />
         <div className="relative z-10 flex items-center justify-between">
           <BrandLogo to="/" dark subtitle="Event Booking Platform" />
           <Link
             to="/"
-            className="text-xs font-semibold text-violet-200 hover:text-white transition-colors"
+            className="rounded-full bg-slate-950/50 backdrop-blur-sm border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white/90 hover:bg-slate-950/75 hover:text-white transition-colors"
           >
             ← Back to Homepage
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-md space-y-6">
-          <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
+        <div className="relative z-10 max-w-lg space-y-6">
+          <span className="inline-flex items-center gap-2 rounded-full bg-violet-600/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm">
+            Live Events &amp; Instant Passes
+          </span>
+          <h2 className="text-3xl xl:text-4xl font-extrabold tracking-tight leading-[1.15] text-white drop-shadow-sm">
             Discover live concerts, summits, sports, and theatre in seconds.
           </h2>
-          <ul className="space-y-3 text-sm text-violet-100/90">
-            <li className="flex items-start gap-2.5">
-              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/40 text-xs font-bold">
+          <ul className="space-y-3.5 text-sm text-slate-100">
+            <li className="flex items-start gap-3">
+              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-600 text-xs font-bold text-white shadow-xs">
                 ✓
               </span>
               <span>Live seat availability updates as tickets are reserved.</span>
             </li>
-            <li className="flex items-start gap-2.5">
-              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/40 text-xs font-bold">
+            <li className="flex items-start gap-3">
+              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-600 text-xs font-bold text-white shadow-xs">
                 ✓
               </span>
               <span>Dedicated customer portal for upcoming passes and cancellations.</span>
             </li>
-            <li className="flex items-start gap-2.5">
-              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-500/40 text-xs font-bold">
+            <li className="flex items-start gap-3">
+              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-600 text-xs font-bold text-white shadow-xs">
                 ✓
               </span>
               <span>Transparent pricing locked at booking time with local schedules.</span>
@@ -48,7 +55,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </ul>
         </div>
 
-        <p className="relative z-10 text-xs text-violet-200/80">
+        <p className="relative z-10 text-xs text-slate-300/85">
           © {new Date().getFullYear()} Eventix Ticketing Platform
         </p>
       </aside>
