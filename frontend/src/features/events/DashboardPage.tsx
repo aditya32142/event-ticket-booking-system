@@ -243,7 +243,7 @@ export function DashboardPage() {
                         {b.tickets} {b.tickets === 1 ? 'ticket' : 'tickets'} · {formatInrNumeric(b.totalPrice)}
                       </p>
                     </div>
-                    <Badge tone={b.status === 'confirmed' ? 'emerald' : 'slate'}>
+                    <Badge tone={b.status === 'confirmed' ? 'emerald' : 'rose'}>
                       {b.status === 'confirmed' ? 'Active' : 'Cancelled'}
                     </Badge>
                   </div>

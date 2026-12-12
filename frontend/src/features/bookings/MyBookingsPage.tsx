@@ -194,7 +194,7 @@ export function MyBookingsPage() {
                       <span className="text-xs font-mono font-semibold text-slate-500">
                         {booking.event.code}
                       </span>
-                      <Badge tone={booking.status === 'confirmed' ? 'emerald' : 'slate'}>
+                      <Badge tone={booking.status === 'confirmed' ? 'emerald' : 'rose'}>
                         {booking.status}
                       </Badge>
                       {booking.ticketCode && (

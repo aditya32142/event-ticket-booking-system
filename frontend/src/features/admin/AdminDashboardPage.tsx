@@ -152,7 +152,7 @@ export function AdminDashboardPage() {
                       <span className="font-mono text-xs font-bold text-violet-700">
                         {b.ticketCode}
                       </span>
-                      <Badge tone={b.status === 'confirmed' ? 'emerald' : 'slate'}>
+                      <Badge tone={b.status === 'confirmed' ? 'emerald' : 'rose'}>
                         {b.status}
                       </Badge>
                     </div>

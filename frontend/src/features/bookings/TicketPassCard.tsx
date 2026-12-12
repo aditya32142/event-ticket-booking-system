@@ -88,7 +88,7 @@ export function TicketPassCard({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge tone={booking.status === 'confirmed' ? 'emerald' : 'slate'}>
+          <Badge tone={booking.status === 'confirmed' ? 'emerald' : 'rose'}>
             {booking.status}
           </Badge>
           {booking.checkedInAt && <Badge tone="indigo">Checked In</Badge>}

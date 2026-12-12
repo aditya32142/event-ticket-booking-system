@@ -39,7 +39,9 @@ describe('My Bookings Page (UI-14 to UI-16)', () => {
     expect(items[0]).toHaveTextContent('EV-OPEN');
     expect(items[2]).toHaveTextContent('EV-PAST');
     expect(screen.getAllByText(/^confirmed$/i)).toHaveLength(2);
-    expect(screen.getByText(/^cancelled$/i)).toBeInTheDocument();
+    const cancelledBadge = screen.getByText(/^cancelled$/i);
+    expect(cancelledBadge).toBeInTheDocument();
+    expect(cancelledBadge.className).toContain('rose');
     unmount();
 
     server.use(http.get(`${API_BASE_URL}/bookings/me`, () => HttpResponse.json({ data: [] })));
@@ -93,7 +95,9 @@ describe('My Bookings Page (UI-14 to UI-16)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /^cancel$/i })).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/^cancelled$/i)).toBeInTheDocument();
+    const cancelledBadge = screen.getByText(/^cancelled$/i);
+    expect(cancelledBadge).toBeInTheDocument();
+    expect(cancelledBadge.className).toContain('rose');
     first.unmount();
 
     // Repeat with 409 ALREADY_CANCELLED

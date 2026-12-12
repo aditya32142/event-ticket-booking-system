@@ -107,7 +107,7 @@ export function AdminBookingsPage() {
                   <span className="font-mono text-xs font-bold text-violet-700 bg-violet-50 border border-violet-200 rounded-md px-2 py-0.5">
                     {b.ticketCode}
                   </span>
-                  <Badge tone={b.status === 'confirmed' ? 'emerald' : 'slate'}>{b.status}</Badge>
+                  <Badge tone={b.status === 'confirmed' ? 'emerald' : 'rose'}>{b.status}</Badge>
                   {b.checkedInAt && <Badge tone="indigo">Checked In</Badge>}
                 </div>
                 <h2 className="text-base font-bold text-slate-900">
