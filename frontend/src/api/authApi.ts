@@ -39,6 +39,14 @@ export function loginWithGoogle(
   });
 }
 
+export function loginAsDemo(role: 'user' | 'admin'): Promise<{ token: string; user: UserDTO }> {
+  return apiRequest<{ token: string; user: UserDTO }>('/auth/demo', {
+    method: 'POST',
+    body: { role },
+    skipAuthRedirect: true,
+  });
+}
+
 export function requestPasswordReset(email: string): Promise<{ message: string }> {
   return apiRequest<{ message: string }>('/auth/forgot-password', {
     method: 'POST',

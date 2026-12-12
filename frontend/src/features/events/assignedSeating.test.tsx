@@ -166,6 +166,7 @@ describe('Three-tier EventCard pricing, Interactive Seat Selection & Multi-Atten
     await user.click(screen.getByRole('button', { name: /continue to attendees/i }));
 
     // Use account details for Attendee 1 ONLY (Attendee 2 stays blank)
+    expect(screen.getByText(/ticket details and live updates will be sent to your signed-in email/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /use my account details/i }));
     expect(screen.getByLabelText(/attendee 1 full name/i)).toHaveValue(userAsha.name);
     expect(screen.getByLabelText(/attendee 2 full name/i)).toHaveValue('');
@@ -173,7 +174,6 @@ describe('Three-tier EventCard pricing, Interactive Seat Selection & Multi-Atten
     // Fill Attendee 2 (without optional phone) and add international phone on Attendee 1
     await user.type(screen.getByLabelText(/attendee 1 phone/i), '+91 98765 43210');
     await user.type(screen.getByLabelText(/attendee 2 full name/i), 'Rohan Verma');
-    await user.type(screen.getByLabelText(/attendee 2 email/i), 'rohan@example.com');
 
     await user.click(screen.getByRole('button', { name: /review booking/i }));
     expect(screen.getByText(/₹2,500\.00/)).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe('Three-tier EventCard pricing, Interactive Seat Selection & Multi-Atten
         {
           seatId: '33333333-3333-4333-8333-333333333333',
           attendeeName: 'Rohan Verma',
-          attendeeEmail: 'rohan@example.com',
+          attendeeEmail: 'asha@example.com',
           attendeePhone: null,
         },
       ],

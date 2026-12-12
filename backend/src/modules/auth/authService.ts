@@ -206,4 +206,14 @@ export class AuthService {
     const updated = await this.users.updateProfile(userId, normalized);
     return toUserDto(updated);
   }
+
+  async loginAsDemo(role: 'user' | 'admin'): Promise<AuthServiceResult> {
+    if (!this.users.findOrCreateDemoUser) {
+      throw new NotFoundError('USER_NOT_FOUND', 'Demo sign-in is unavailable');
+    }
+    const user = await this.users.findOrCreateDemoUser(role);
+    const userDto = toUserDto(user);
+    const token = this.tokens.sign({ sub: userDto.id, role: userDto.role });
+    return { token, user: userDto };
+  }
 }

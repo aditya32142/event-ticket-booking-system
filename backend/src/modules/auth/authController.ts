@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { AuthenticatedUser } from '../../middleware/auth.js';
 import type {
+  DemoLoginInput,
   ForgotPasswordInput,
   GoogleLoginInput,
   LoginInput,
@@ -61,5 +62,11 @@ export class AuthController {
     const input = res.locals.body as UpdateProfileInput;
     const updated = await this.authService.updateProfile(user.id, input);
     res.status(200).json({ data: { user: updated } });
+  };
+
+  demo = async (_req: Request, res: Response): Promise<void> => {
+    const input = res.locals.body as DemoLoginInput;
+    const result = await this.authService.loginAsDemo(input.role);
+    res.status(200).json({ data: result });
   };
 }

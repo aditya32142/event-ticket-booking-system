@@ -129,6 +129,7 @@ export interface BookingTxRepository {
     seatIds: string[],
     now: Date,
   ): Promise<{ event: ReservedEventRow; claimedSeats: ClaimedSeatRow[] }>;
+  findUserEmail?(userId: string): Promise<string | null>;
   createBooking(input: {
     userId: string;
     eventId: string;
@@ -234,13 +235,17 @@ export class BookingService {
 
       const unitPrice = reserved.ticketPrice;
       const totalPrice = calculateTotalPrice(unitPrice, tickets);
+      const accountEmail =
+        attendees?.some((a) => !a.attendeeEmail) && tx.findUserEmail
+          ? ((await tx.findUserEmail(userId)) ?? 'customer@eventix.app')
+          : 'customer@eventix.app';
       const items = attendees?.map((att, idx) => ({
         seatId: null,
         seatLabel: `GA-${idx + 1}`,
         categoryName: 'General Admission',
         unitPrice,
         attendeeName: att.attendeeName,
-        attendeeEmail: att.attendeeEmail,
+        attendeeEmail: att.attendeeEmail ?? accountEmail,
         attendeePhone: att.attendeePhone ?? null,
       }));
       const created = await tx.createBooking({
@@ -283,6 +288,12 @@ export class BookingService {
         now,
       );
 
+      const needsAccountEmail = selections.some((sel) => !sel.attendeeEmail);
+      const fallbackEmail =
+        needsAccountEmail && tx.findUserEmail
+          ? ((await tx.findUserEmail(userId)) ?? 'customer@eventix.app')
+          : 'customer@eventix.app';
+
       const claimedById = new Map(claimedSeats.map((s) => [s.id, s]));
       const items = selections.map((sel) => {
         const seat = claimedById.get(sel.seatId)!;
@@ -292,7 +303,7 @@ export class BookingService {
           categoryName: seat.categoryName,
           unitPrice: seat.price,
           attendeeName: sel.attendeeName,
-          attendeeEmail: sel.attendeeEmail,
+          attendeeEmail: sel.attendeeEmail ?? fallbackEmail,
           attendeePhone: sel.attendeePhone ?? null,
         };
       });

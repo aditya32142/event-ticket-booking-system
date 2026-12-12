@@ -215,4 +215,22 @@ describe('Authentication Enhancements (Google OAuth, Forgot & Reset Password)', 
     expect(meRes.status).toBe(200);
     expect(meRes.body.data.user.username).toBe('asha_live');
   });
+
+  it('signs in immediately via POST /api/auth/demo for both user and admin roles', async () => {
+    const app = createApp({ env: baseEnv, prisma: db.prisma });
+
+    const cust = await request(app).post('/api/auth/demo').send({ role: 'user' });
+    expect(cust.status).toBe(200);
+    expect(cust.body.data.user).toMatchObject({
+      email: 'demo.customer@eventix.app',
+      role: 'user',
+    });
+
+    const adm = await request(app).post('/api/auth/demo').send({ role: 'admin' });
+    expect(adm.status).toBe(200);
+    expect(adm.body.data.user).toMatchObject({
+      email: 'demo.admin@eventix.app',
+      role: 'admin',
+    });
+  });
 });

@@ -27,6 +27,7 @@ export interface UserRepository {
     userId: string,
     data: { username?: string | null; avatarUrl?: string | null },
   ): Promise<User>;
+  findOrCreateDemoUser?(role: 'user' | 'admin'): Promise<User>;
   createPasswordResetToken(input: {
     userId: string;
     tokenHash: string;
@@ -103,6 +104,22 @@ export class PrismaUserRepository implements UserRepository {
       }
       throw err;
     }
+  }
+
+  async findOrCreateDemoUser(role: 'user' | 'admin'): Promise<User> {
+    const isAdmin = role === 'admin';
+    const email = isAdmin ? 'demo.admin@eventix.app' : 'demo.customer@eventix.app';
+    const name = isAdmin ? 'Demo Admin' : 'Demo Customer';
+    return this.prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: {
+        name,
+        email,
+        role: isAdmin ? 'ADMIN' : 'USER',
+        passwordHash: null,
+      },
+    });
   }
 
   async createPasswordResetToken(input: {

@@ -33,7 +33,7 @@ export interface EventSeatsPayloadDTO {
 
 export interface AttendeeInput {
   attendeeName: string;
-  attendeeEmail: string;
+  attendeeEmail?: string;
   attendeePhone?: string | null;
 }
 

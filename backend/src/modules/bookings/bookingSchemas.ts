@@ -11,11 +11,12 @@ const attendeeSchema = z
       .min(1, 'Attendee full name is required')
       .max(100, 'Attendee name must be at most 100 characters'),
     attendeeEmail: z
-      .string({ required_error: 'Attendee email is required' })
+      .string()
       .trim()
       .toLowerCase()
       .email('Enter a valid attendee email address')
-      .max(255, 'Attendee email must be at most 255 characters'),
+      .max(255, 'Attendee email must be at most 255 characters')
+      .optional(),
     attendeePhone: z
       .union([z.null(), z.string()])
       .optional()

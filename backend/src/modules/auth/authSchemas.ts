@@ -95,9 +95,16 @@ export const updateProfileSchema = z
   })
   .strict();
 
+export const demoLoginSchema = z
+  .object({
+    role: z.enum(['user', 'admin']),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type DemoLoginInput = z.infer<typeof demoLoginSchema>;

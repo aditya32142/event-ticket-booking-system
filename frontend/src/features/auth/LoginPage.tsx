@@ -7,6 +7,7 @@ import { Input } from '../../components/Input';
 import { validateLoginForm, type FieldErrors } from '../../lib/validators';
 import { useAuth } from './AuthContext';
 import { AuthShell } from './AuthShell';
+import { DemoLoginButtons } from './DemoLoginButtons';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 export function LoginPage() {
@@ -75,6 +76,7 @@ export function LoginPage() {
       )}
 
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
+        <DemoLoginButtons onError={setFormError} />
         <Input
           label="Email"
           type="email"

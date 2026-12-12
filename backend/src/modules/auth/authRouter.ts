@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { validateBody } from '../../middleware/validate.js';
 import type { AuthController } from './authController.js';
 import {
+  demoLoginSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
@@ -21,6 +22,7 @@ export function createAuthRouter(
   router.get('/config', controller.config);
   router.post('/register', validateBody(registerSchema), controller.register);
   router.post('/login', validateBody(loginSchema), controller.login);
+  router.post('/demo', validateBody(demoLoginSchema), controller.demo);
   router.post('/google', validateBody(googleLoginSchema), controller.google);
   router.post(
     '/forgot-password',

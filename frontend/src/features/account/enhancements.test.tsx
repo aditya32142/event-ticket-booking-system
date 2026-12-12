@@ -397,4 +397,29 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
     expect(screen.getAllByText('asha_rock').length).toBeGreaterThan(0);
     expect(screen.getByText(`Full name: ${userAsha.name}`)).toBeInTheDocument();
   });
+
+  it('provides minimal Test Customer and Test Admin quick login buttons on Login and Register pages', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(`${API_BASE_URL}/auth/demo`, async ({ request }) => {
+        const body = (await request.json()) as { role: 'user' | 'admin' };
+        const demoUser = body.role === 'admin' ? adminRoot : userAsha;
+        return HttpResponse.json({
+          data: {
+            token: makeFakeJwt({ sub: demoUser.id, role: body.role }),
+            user: demoUser,
+          },
+        });
+      }),
+    );
+
+    const view = renderWithProviders(<AppRoutes />, { initialEntries: ['/register'] });
+    expect(screen.getByRole('button', { name: /test customer/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /test admin/i })).toBeInTheDocument();
+    view.unmount();
+
+    renderWithProviders(<AppRoutes />, { initialEntries: ['/login'] });
+    await user.click(screen.getByRole('button', { name: /test admin/i }));
+    expect(await screen.findByText(/welcome back, root admin!/i)).toBeInTheDocument();
+  });
 });

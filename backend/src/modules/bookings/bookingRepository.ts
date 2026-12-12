@@ -153,6 +153,14 @@ class PrismaBookingTxRepository implements BookingTxRepository {
     });
   }
 
+  async findUserEmail(userId: string): Promise<string | null> {
+    const row = await this.tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+    return row?.email ?? null;
+  }
+
   async reserveAssignedSeats(
     eventId: string,
     seatIds: string[],

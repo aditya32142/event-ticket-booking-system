@@ -17,30 +17,23 @@ type Step = 'seats' | 'attendees' | 'review' | 'confirmed';
 
 interface AttendeeDraft {
   attendeeName: string;
-  attendeeEmail: string;
   attendeePhone: string;
 }
 
 interface AttendeeFieldError {
   attendeeName?: string;
-  attendeeEmail?: string;
   attendeePhone?: string;
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9][0-9\s\-().]{6,20}$/;
 
 function validateAttendeeDraft(draft: AttendeeDraft): AttendeeFieldError {
   const err: AttendeeFieldError = {};
   const name = draft.attendeeName.trim();
-  const email = draft.attendeeEmail.trim();
   const phone = draft.attendeePhone.trim();
 
   if (!name || name.length > 100) {
     err.attendeeName = 'Full name is required (1–100 characters)';
-  }
-  if (!EMAIL_RE.test(email) || email.length > 255) {
-    err.attendeeEmail = 'Valid email address is required';
   }
   if (phone) {
     const digits = phone.replace(/\D/g, '');
@@ -113,14 +106,13 @@ export function AssignedSeatBookingFlow({
         selections: selectedSeats.map((seat) => {
           const draft = attendeesBySeat[seat.id] ?? {
             attendeeName: '',
-            attendeeEmail: '',
             attendeePhone: '',
           };
           const phoneTrimmed = draft.attendeePhone.trim();
           return {
             seatId: seat.id,
             attendeeName: draft.attendeeName.trim(),
-            attendeeEmail: draft.attendeeEmail.trim(),
+            ...(user?.email ? { attendeeEmail: user.email } : {}),
             attendeePhone: phoneTrimmed || null,
           };
         }),
@@ -161,7 +153,6 @@ export function AssignedSeatBookingFlow({
       ...prev,
       [seatId]: {
         attendeeName: prev[seatId]?.attendeeName ?? '',
-        attendeeEmail: prev[seatId]?.attendeeEmail ?? '',
         attendeePhone: prev[seatId]?.attendeePhone ?? '',
         [field]: value,
       },
@@ -175,7 +166,6 @@ export function AssignedSeatBookingFlow({
       ...prev,
       [firstSeat.id]: {
         attendeeName: user.name,
-        attendeeEmail: user.email,
         attendeePhone: prev[firstSeat.id]?.attendeePhone ?? '',
       },
     }));
@@ -188,7 +178,6 @@ export function AssignedSeatBookingFlow({
     for (const seat of selectedSeats) {
       const draft = attendeesBySeat[seat.id] ?? {
         attendeeName: '',
-        attendeeEmail: '',
         attendeePhone: '',
       };
       const fieldErr = validateAttendeeDraft(draft);
@@ -392,11 +381,18 @@ export function AssignedSeatBookingFlow({
       {/* STEP 2: Per-Ticket Attendee Forms */}
       {step === 'attendees' && (
         <div className="space-y-4">
+          <div className="rounded-xl border border-violet-200/80 bg-violet-50/50 px-4 py-3 text-xs text-slate-700">
+            Ticket details and live updates will be sent to your signed-in email (
+            <span className="font-semibold text-violet-800">
+              {user?.email ?? 'your account email'}
+            </span>
+            ), and to any phone number entered below.
+          </div>
+
           <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
             {selectedSeats.map((seat, idx) => {
               const draft = attendeesBySeat[seat.id] ?? {
                 attendeeName: '',
-                attendeeEmail: '',
                 attendeePhone: '',
               };
               const err = attendeeErrors[seat.id] ?? {};
@@ -426,21 +422,13 @@ export function AssignedSeatBookingFlow({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Input
                       label={`Attendee ${idx + 1} Full Name`}
                       placeholder="Full name"
                       value={draft.attendeeName}
                       onChange={(e) => updateAttendeeField(seat.id, 'attendeeName', e.target.value)}
                       error={err.attendeeName}
-                    />
-                    <Input
-                      label={`Attendee ${idx + 1} Email`}
-                      type="email"
-                      placeholder="email@example.com"
-                      value={draft.attendeeEmail}
-                      onChange={(e) => updateAttendeeField(seat.id, 'attendeeEmail', e.target.value)}
-                      error={err.attendeeEmail}
                     />
                     <Input
                       label={`Attendee ${idx + 1} Phone (optional)`}
@@ -489,8 +477,7 @@ export function AssignedSeatBookingFlow({
                     <div>
                       <span className="font-mono font-bold text-violet-700">{seat.seatLabel}</span>{' '}
                       <span className="font-semibold text-slate-700">({seat.categoryName})</span> ·{' '}
-                      <span className="font-semibold text-slate-900">{draft.attendeeName}</span>{' '}
-                      <span className="text-slate-500">({draft.attendeeEmail})</span>
+                      <span className="font-semibold text-slate-900">{draft.attendeeName}</span>
                       {draft.attendeePhone.trim() && (
                         <span className="text-slate-500"> · {draft.attendeePhone.trim()}</span>
                       )}
