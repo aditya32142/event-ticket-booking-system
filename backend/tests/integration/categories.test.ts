@@ -33,10 +33,13 @@ describe('Dynamic Category Management (/api/categories)', () => {
       where: { slug: { notIn: ['concert', 'conference', 'sports', 'theatre'] } },
     });
 
-    const regRes = await request(app)
+    await request(app)
       .post('/api/auth/register')
       .send({ name: 'Asha', email: 'asha@example.com', password: 'Password123!' });
-    userToken = regRes.body.data.token as string;
+    const loginUser = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'asha@example.com', password: 'Password123!' });
+    userToken = loginUser.body.data.token as string;
 
     await request(app)
       .post('/api/auth/register')
