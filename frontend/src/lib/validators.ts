@@ -39,6 +39,31 @@ export function validateLoginForm(input: { email: string; password: string }): F
   return errors;
 }
 
+export function validatePasswordResetRequest(email: string): FieldErrors {
+  const errors: FieldErrors = {};
+  const trimmed = email.trim();
+  if (!EMAIL_RE.test(trimmed) || trimmed.length > 255) {
+    errors.email = 'Enter a valid email address';
+  }
+  return errors;
+}
+
+export function validateNewPasswordForm(input: {
+  password: string;
+  confirmPassword: string;
+}): FieldErrors {
+  const errors: FieldErrors = {};
+  if (input.password.length < 8) {
+    errors.password = 'Password must be at least 8 characters';
+  } else if (textEncoder.encode(input.password).length > 72) {
+    errors.password = 'Password must be at most 72 bytes';
+  }
+  if (input.confirmPassword !== input.password) {
+    errors.confirmPassword = 'Passwords do not match';
+  }
+  return errors;
+}
+
 export function validateEventForm(
   input: {
     code: string;

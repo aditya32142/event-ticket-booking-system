@@ -25,6 +25,19 @@ import { EventController } from './modules/events/eventController.js';
 import { PrismaEventRepository } from './modules/events/eventRepository.js';
 import { EventService } from './modules/events/eventService.js';
 import { createEventsRouter } from './modules/events/eventsRouter.js';
+import { FollowController } from './modules/follows/followController.js';
+import { PrismaFollowRepository } from './modules/follows/followRepository.js';
+import { FollowService } from './modules/follows/followService.js';
+import { createFollowsRouter } from './modules/follows/followsRouter.js';
+import { NotificationController } from './modules/notifications/notificationController.js';
+import { PrismaNotificationRepository } from './modules/notifications/notificationRepository.js';
+import { NotificationService } from './modules/notifications/notificationService.js';
+import { createNotificationsRouter } from './modules/notifications/notificationsRouter.js';
+import { createEmailService, type EmailService } from './services/emailService.js';
+import {
+  createGoogleTokenVerifier,
+  type GoogleTokenVerifier,
+} from './services/googleAuthService.js';
 import { createTokenService } from './services/tokenService.js';
 
 export interface AppDependencies {
@@ -33,6 +46,8 @@ export interface AppDependencies {
   clock?: Clock;
   checkReadiness?: () => Promise<boolean>;
   bookingServiceOverride?: BookingService;
+  googleVerifierOverride?: GoogleTokenVerifier;
+  emailServiceOverride?: EmailService;
 }
 
 /**
@@ -101,21 +116,51 @@ export function createApp(deps: AppDependencies): Express {
   if (deps.prisma) {
     const tokenService = createTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN);
     const authenticate = createAuthenticateMiddleware(tokenService);
+
+    const googleVerifier =
+      deps.googleVerifierOverride ?? createGoogleTokenVerifier(env.GOOGLE_CLIENT_ID);
+    const emailService = deps.emailServiceOverride ?? createEmailService(env);
+
     const userRepo = new PrismaUserRepository(deps.prisma);
-    const authService = new AuthService(userRepo, tokenService);
+    const authService = new AuthService(userRepo, tokenService, {
+      clock,
+      googleVerifier,
+      emailService,
+      googleClientId: env.GOOGLE_CLIENT_ID,
+      frontendUrl: env.FRONTEND_URL,
+    });
     const authController = new AuthController(authService);
+
+    const notificationRepo = new PrismaNotificationRepository(deps.prisma);
+    const notificationService = new NotificationService(notificationRepo);
+    const notificationController = new NotificationController(notificationService);
+
+    const followRepo = new PrismaFollowRepository(deps.prisma);
+    const followService = new FollowService(followRepo);
+    const followController = new FollowController(followService);
+
     const eventRepo = new PrismaEventRepository(deps.prisma);
-    const eventService = new EventService(eventRepo, clock);
+    const eventService = new EventService(eventRepo, clock, {
+      follows: followRepo,
+      notifications: notificationService,
+    });
     const eventController = new EventController(eventService);
+
     const txRunner = new PrismaTransactionRunner(deps.prisma);
     const bookingQueryRepo = new PrismaBookingQueryRepository(deps.prisma);
     const bookingService =
-      deps.bookingServiceOverride ?? new BookingService(txRunner, clock, bookingQueryRepo);
+      deps.bookingServiceOverride ??
+      new BookingService(txRunner, clock, bookingQueryRepo, notificationService);
     const bookingController = new BookingController(bookingService);
 
     app.use('/api/auth', createAuthRouter(authController));
-    app.use('/api/events', createEventsRouter(authenticate, eventController, bookingController));
+    app.use(
+      '/api/events',
+      createEventsRouter(authenticate, eventController, bookingController, followController),
+    );
     app.use('/api/bookings', createBookingsRouter(authenticate, bookingController));
+    app.use('/api/notifications', createNotificationsRouter(authenticate, notificationController));
+    app.use('/api/follows', createFollowsRouter(authenticate, followController));
   }
 
   app.use(notFoundHandler);

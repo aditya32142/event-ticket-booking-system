@@ -5,17 +5,39 @@ import type { PrismaClient, User } from '../../generated/prisma/client.js';
 export interface CreateUserData {
   name: string;
   email: string;
-  passwordHash: string;
+  passwordHash?: string | null;
+  googleId?: string | null;
+}
+
+export interface PasswordResetTokenRecord {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  usedAt: Date | null;
 }
 
 export interface UserRepository {
   findByEmail(email: string): Promise<User | null>;
+  findByGoogleId(googleId: string): Promise<User | null>;
   createUser(data: CreateUserData): Promise<User>;
+  linkGoogleId(userId: string, googleId: string): Promise<User>;
+  createPasswordResetToken(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+  }): Promise<void>;
+  findValidResetToken(tokenHash: string, now: Date): Promise<PasswordResetTokenRecord | null>;
+  consumeResetTokenAndUpdatePassword(input: {
+    tokenId: string;
+    userId: string;
+    passwordHash: string;
+    usedAt: Date;
+  }): Promise<void>;
 }
 
 /**
- * Prisma-backed UserRepository. Maps unique email violations to ConflictError('EMAIL_TAKEN')
- * so concurrent duplicate registrations resolve deterministically to 409.
+ * Prisma-backed UserRepository supporting local credentials, Google OAuth, and reset tokens.
  */
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -24,13 +46,18 @@ export class PrismaUserRepository implements UserRepository {
     return this.prisma.user.findUnique({ where: { email } });
   }
 
+  async findByGoogleId(googleId: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { googleId } });
+  }
+
   async createUser(data: CreateUserData): Promise<User> {
     try {
       return await this.prisma.user.create({
         data: {
           name: data.name,
           email: data.email,
-          passwordHash: data.passwordHash,
+          passwordHash: data.passwordHash ?? null,
+          googleId: data.googleId ?? null,
           role: 'USER',
         },
       });
@@ -40,5 +67,65 @@ export class PrismaUserRepository implements UserRepository {
       }
       throw err;
     }
+  }
+
+  async linkGoogleId(userId: string, googleId: string): Promise<User> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { googleId },
+    });
+  }
+
+  async createPasswordResetToken(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+  }): Promise<void> {
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: input.userId,
+        tokenHash: input.tokenHash,
+        expiresAt: input.expiresAt,
+      },
+    });
+  }
+
+  async findValidResetToken(
+    tokenHash: string,
+    now: Date,
+  ): Promise<PasswordResetTokenRecord | null> {
+    return this.prisma.passwordResetToken.findFirst({
+      where: {
+        tokenHash,
+        usedAt: null,
+        expiresAt: { gt: now },
+      },
+    });
+  }
+
+  async consumeResetTokenAndUpdatePassword(input: {
+    tokenId: string;
+    userId: string;
+    passwordHash: string;
+    usedAt: Date;
+  }): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.passwordResetToken.update({
+        where: { id: input.tokenId },
+        data: { usedAt: input.usedAt },
+      }),
+      this.prisma.passwordResetToken.updateMany({
+        where: {
+          userId: input.userId,
+          usedAt: null,
+          id: { not: input.tokenId },
+        },
+        data: { usedAt: input.usedAt },
+      }),
+      this.prisma.user.update({
+        where: { id: input.userId },
+        data: { passwordHash: input.passwordHash },
+      }),
+    ]);
   }
 }

@@ -30,6 +30,12 @@ export function PublicNavbar() {
             About
           </Link>
           <Link
+            to="/faq"
+            className="px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:text-violet-700 hover:bg-violet-50 transition-colors"
+          >
+            FAQ
+          </Link>
+          <Link
             to="/info/support"
             className="px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:text-violet-700 hover:bg-violet-50 transition-colors"
           >
@@ -87,6 +93,13 @@ export function PublicNavbar() {
             className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-violet-50"
           >
             About
+          </Link>
+          <Link
+            to="/faq"
+            onClick={() => setMenuOpen(false)}
+            className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:bg-violet-50"
+          >
+            FAQ
           </Link>
           <Link
             to="/info/support"

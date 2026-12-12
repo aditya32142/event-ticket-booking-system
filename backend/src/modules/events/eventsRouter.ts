@@ -3,6 +3,7 @@ import { authorize } from '../../middleware/auth.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import type { BookingController } from '../bookings/bookingController.js';
 import { bookTicketsSchema } from '../bookings/bookingSchemas.js';
+import type { FollowController } from '../follows/followController.js';
 import type { EventController } from './eventController.js';
 import {
   addSeatsSchema,
@@ -19,6 +20,7 @@ export function createEventsRouter(
   authenticate: RequestHandler,
   controller: EventController,
   bookingController: BookingController,
+  followController?: FollowController,
 ): Router {
   const router = Router();
   router.use(authenticate);
@@ -52,6 +54,11 @@ export function createEventsRouter(
     validateBody(addSeatsSchema),
     controller.addSeats,
   );
+
+  if (followController) {
+    router.post('/:id/follow', validateParams(eventIdParamSchema), followController.followEvent);
+    router.delete('/:id/follow', validateParams(eventIdParamSchema), followController.unfollowEvent);
+  }
 
   return router;
 }

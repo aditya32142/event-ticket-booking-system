@@ -30,6 +30,10 @@ let authTokenGetter: () => string | null = readStoredAuthToken;
 let unauthorizedHandler: () => void = () => {};
 let slowRequestHandler: (isSlow: boolean) => void = () => {};
 
+export function getAuthToken(): string | null {
+  return authTokenGetter();
+}
+
 export function configureApiClient(handlers: {
   getToken: () => string | null;
   onUnauthorized: () => void;

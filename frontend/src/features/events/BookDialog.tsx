@@ -39,6 +39,7 @@ export function BookDialog({
       showToast(`Booked ${booking.tickets} ticket(s) for ${booking.event.name}!`);
       void queryClient.invalidateQueries({ queryKey: ['events'] });
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       onOpenChange(false);
     },
     onError: (err) => {

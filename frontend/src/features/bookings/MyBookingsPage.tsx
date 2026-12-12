@@ -1,21 +1,27 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { listMyBookings } from '../../api/bookingsApi';
+import { ApiError } from '../../api/client';
+import { downloadBookingTicketPdf, listMyBookings } from '../../api/bookingsApi';
 import type { BookingDTO } from '../../api/types';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { useToast } from '../../components/Toast';
 import { formatLocalDateTime } from '../../lib/dates';
 import { assignUniqueEventMedia } from '../../lib/eventMedia';
 import { formatInrNumeric } from '../../lib/money';
 import { CancelDialog } from './CancelDialog';
+import { TicketPassModal } from './TicketPassModal';
 
 type BookingFilter = 'all' | 'confirmed' | 'cancelled';
 
 export function MyBookingsPage() {
+  const { showToast } = useToast();
   const [selectedCancel, setSelectedCancel] = useState<BookingDTO | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<BookingDTO | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<BookingFilter>('all');
 
   const query = useQuery({
@@ -51,6 +57,21 @@ export function MyBookingsPage() {
     [visibleBookings],
   );
 
+  async function handleDownloadPdf(booking: BookingDTO) {
+    setDownloadingId(booking.id);
+    try {
+      await downloadBookingTicketPdf(booking.id, booking.ticketCode);
+      showToast('PDF ticket pass downloaded.');
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : 'Unable to download PDF ticket right now.',
+        'error',
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
@@ -59,8 +80,7 @@ export function MyBookingsPage() {
             My Bookings
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            View your confirmed and cancelled tickets. Confirmed bookings can be cancelled before the
-            event starts.
+            View QR passes, download PDF tickets, or cancel confirmed bookings before the event starts.
           </p>
         </div>
 
@@ -155,7 +175,7 @@ export function MyBookingsPage() {
             return (
               <li
                 key={booking.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4 hover:border-violet-200 transition-colors"
+                className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 hover:border-violet-200 transition-colors"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   <div
@@ -177,6 +197,12 @@ export function MyBookingsPage() {
                       <Badge tone={booking.status === 'confirmed' ? 'emerald' : 'slate'}>
                         {booking.status}
                       </Badge>
+                      {booking.ticketCode && (
+                        <span className="text-[11px] font-mono font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-md px-2 py-0.5">
+                          {booking.ticketCode}
+                        </span>
+                      )}
+                      {booking.checkedInAt && <Badge tone="indigo">Checked In</Badge>}
                     </div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900">
                       {booking.event.name}
@@ -190,8 +216,8 @@ export function MyBookingsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between md:justify-end gap-4 border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 shrink-0">
-                  <div className="text-left md:text-right">
+                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-100 shrink-0">
+                  <div className="text-left lg:text-right mr-2">
                     <p className="text-sm font-medium text-slate-600">
                       {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}
                     </p>
@@ -199,6 +225,26 @@ export function MyBookingsPage() {
                       {formatInrNumeric(booking.totalPrice)}
                     </p>
                   </div>
+
+                  {booking.status === 'confirmed' && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        className="px-3 py-2 text-xs"
+                        onClick={() => setSelectedTicket(booking)}
+                      >
+                        QR Pass
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className="px-3 py-2 text-xs"
+                        disabled={downloadingId === booking.id}
+                        onClick={() => void handleDownloadPdf(booking)}
+                      >
+                        {downloadingId === booking.id ? 'Downloading...' : 'Download PDF'}
+                      </Button>
+                    </>
+                  )}
 
                   {booking.canCancel && (
                     <Button variant="danger" onClick={() => setSelectedCancel(booking)}>
@@ -211,6 +257,14 @@ export function MyBookingsPage() {
           })}
         </ul>
       )}
+
+      <TicketPassModal
+        booking={selectedTicket}
+        open={selectedTicket !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTicket(null);
+        }}
+      />
 
       <CancelDialog
         booking={selectedCancel}

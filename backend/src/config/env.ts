@@ -13,6 +13,17 @@ const envSchema = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     PORT: z.coerce.number().int().positive().default(3000),
+    GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+    FRONTEND_URL: z.string().trim().min(1).default('http://localhost:5173'),
+    SMTP_HOST: z.string().trim().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_SECURE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    SMTP_USER: z.string().trim().min(1).optional(),
+    SMTP_PASS: z.string().trim().min(1).optional(),
+    EMAIL_FROM: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
     // Production deployments must refuse to boot with a weak signing secret (Section 12.3).

@@ -18,6 +18,7 @@ export class PrismaEventRepository implements EventRepository {
           code: input.code,
           name: input.name,
           venue: input.venue,
+          organizerName: input.organizerName ?? 'Eventix Live',
           category: toCategoryEnum(input.category),
           dateTime: input.dateTime,
           ticketPrice: input.ticketPrice.toFixed(2),
@@ -81,7 +82,7 @@ export class PrismaEventRepository implements EventRepository {
       conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
 
     const events = await this.prisma.$queryRaw<Event[]>`
-      SELECT "id", "code", "name", "venue", "category", "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt"
+      SELECT "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt"
       FROM "events"
       ${whereClause}
       ORDER BY "dateTime" ASC
@@ -97,6 +98,7 @@ export class PrismaEventRepository implements EventRepository {
           code: input.code,
           name: input.name,
           venue: input.venue,
+          ...(input.organizerName !== undefined ? { organizerName: input.organizerName } : {}),
           category: toCategoryEnum(input.category),
           dateTime: input.dateTime,
           ticketPrice: input.ticketPrice.toFixed(2),

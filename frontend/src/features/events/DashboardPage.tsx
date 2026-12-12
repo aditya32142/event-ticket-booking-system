@@ -1,80 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { listMyBookings } from '../../api/bookingsApi';
-import {
-  listUpcomingEvents,
-  searchEvents,
-  type EventSearchFilters,
-} from '../../api/eventsApi';
-import type { EventCategory, EventDTO } from '../../api/types';
+import { listUpcomingEvents } from '../../api/eventsApi';
+import { listMyFollows } from '../../api/followsApi';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
-import { ErrorState } from '../../components/ErrorState';
-import { CardSkeletonGrid } from '../../components/Skeleton';
-import { getBookability } from '../../lib/bookability';
 import { formatLocalDateTime } from '../../lib/dates';
-import { assignUniqueEventMedia, getEventMedia } from '../../lib/eventMedia';
+import { getEventMedia } from '../../lib/eventMedia';
 import { formatInr, formatInrNumeric } from '../../lib/money';
 import { useNow } from '../../lib/useNow';
 import { useAuth } from '../auth/AuthContext';
-import { BookDialog } from './BookDialog';
-import { EventCard } from './EventCard';
-import { EventDetailsDialog } from './EventDetailsDialog';
-import { FilterBar } from './FilterBar';
-
-function hasActiveFilters(filters: EventSearchFilters): boolean {
-  return Boolean(
-    filters.name?.trim() ||
-      filters.venue?.trim() ||
-      filters.category ||
-      filters.dateFrom ||
-      filters.dateTo ||
-      filters.minPrice?.trim() ||
-      filters.maxPrice?.trim(),
-  );
-}
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
   const now = useNow(30_000);
-
-  const initialCat = searchParams.get('category');
-  const validInitialCat: EventCategory | '' =
-    initialCat && ['concert', 'conference', 'sports', 'theatre'].includes(initialCat)
-      ? (initialCat as EventCategory)
-      : '';
-
-  const [filters, setFilters] = useState<EventSearchFilters>(() =>
-    validInitialCat ? { category: validInitialCat } : {},
-  );
-  const [selectedBookEvent, setSelectedBookEvent] = useState<EventDTO | null>(null);
-  const [selectedDetailsEvent, setSelectedDetailsEvent] = useState<EventDTO | null>(null);
-
-  useEffect(() => {
-    const paramCat = searchParams.get('category');
-    if (paramCat && ['concert', 'conference', 'sports', 'theatre'].includes(paramCat)) {
-      setFilters((prev) => ({ ...prev, category: paramCat as EventCategory }));
-    }
-  }, [searchParams]);
-
-  const isFiltered = useMemo(() => hasActiveFilters(filters), [filters]);
 
   const upcomingCountQuery = useQuery({
     queryKey: ['events', 'upcoming'],
     queryFn: listUpcomingEvents,
   });
 
-  const query = useQuery({
-    queryKey: ['events', isFiltered ? filters : 'upcoming'],
-    queryFn: () => (isFiltered ? searchEvents(filters) : listUpcomingEvents()),
-  });
-
   const bookingsQuery = useQuery({
     queryKey: ['bookings', 'me'],
     queryFn: listMyBookings,
+    enabled: Boolean(user),
+  });
+
+  const followsQuery = useQuery({
+    queryKey: ['follows'],
+    queryFn: listMyFollows,
     enabled: Boolean(user),
   });
 
@@ -107,16 +61,9 @@ export function DashboardPage() {
       })
     : null;
 
-  const eventMediaMap = useMemo(
-    () => assignUniqueEventMedia(query.data ?? []),
-    [query.data],
-  );
-
-  const detailsState = selectedDetailsEvent
-    ? getBookability(selectedDetailsEvent, now)
-    : 'available';
-
   const statsLoading = Boolean(user) && bookingsQuery.isLoading;
+  const followCount =
+    (followsQuery.data?.eventIds.length ?? 0) + (followsQuery.data?.organizers.length ?? 0);
 
   return (
     <div className="space-y-8">
@@ -132,12 +79,12 @@ export function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <a
-            href="#explore-events"
+          <Link
+            to="/explore"
             className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:from-violet-500 hover:to-indigo-500 transition-all"
           >
             Explore Events
-          </a>
+          </Link>
           <Link
             to="/bookings"
             className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
@@ -259,15 +206,15 @@ export function DashboardPage() {
               <div>
                 <p className="text-sm font-bold text-slate-900">No upcoming passes reserved yet</p>
                 <p className="text-xs text-slate-600 mt-1">
-                  Browse the live upcoming events below to lock your tickets in seconds.
+                  Explore live upcoming events to lock your tickets in seconds.
                 </p>
               </div>
-              <a
-                href="#explore-events"
+              <Link
+                to="/explore"
                 className="inline-flex items-center rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700 shrink-0"
               >
                 Browse Upcoming Shows
-              </a>
+              </Link>
             </div>
           )}
         </div>
@@ -311,88 +258,32 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Live Event Discovery Section */}
-      <section id="explore-events" aria-label="Explore Upcoming Events" className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-          <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Explore Upcoming Events
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Browse live concerts, conferences, sports matches, and theatre shows.
-            </p>
-          </div>
+      {/* Quick Discovery & Following Callout */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold text-slate-900">
+            Discover &amp; Follow Live Events
+          </h2>
+          <p className="text-sm text-slate-600">
+            Browse all {upcomingCountQuery.data?.length ?? 0} upcoming shows, filter by price or category, and follow your favourite organizers
+            {followCount > 0 ? ` (${followCount} followed)` : ''}.
+          </p>
         </div>
-
-        <FilterBar
-          filters={filters}
-          onApply={(next) => setFilters(next)}
-          onClear={() => setFilters({})}
-        />
-
-        {query.isLoading && <CardSkeletonGrid />}
-
-        {query.isError && (
-          <ErrorState
-            message={query.error instanceof Error ? query.error.message : 'Failed to load events'}
-            onRetry={() => void query.refetch()}
-          />
-        )}
-
-        {query.isSuccess && query.data.length === 0 && (
-          <EmptyState
-            title="No matching events found"
-            description={
-              isFiltered
-                ? 'Try adjusting or clearing your filters to see more upcoming events.'
-                : 'There are no upcoming events scheduled right now.'
-            }
-            action={
-              isFiltered ? (
-                <Button variant="secondary" onClick={() => setFilters({})}>
-                  Clear filters
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
-
-        {query.isSuccess && query.data.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {query.data.map((event) => (
-              <EventCard
-                key={event.id}
-                event={event}
-                now={now}
-                mediaOverride={eventMediaMap.get(event.id)}
-                onBook={setSelectedBookEvent}
-                onDetails={setSelectedDetailsEvent}
-              />
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <Link
+            to="/explore"
+            className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:from-violet-500 hover:to-indigo-500 transition-all"
+          >
+            Open Explore Events →
+          </Link>
+          <Link
+            to="/faq"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            Read FAQ
+          </Link>
+        </div>
       </section>
-
-      <BookDialog
-        event={selectedBookEvent}
-        open={selectedBookEvent !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedBookEvent(null);
-        }}
-      />
-
-      <EventDetailsDialog
-        event={selectedDetailsEvent}
-        open={selectedDetailsEvent !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedDetailsEvent(null);
-        }}
-        onBook={setSelectedBookEvent}
-        bookDisabled={detailsState !== 'available'}
-        bookLabel={
-          detailsState === 'started' ? 'Started' : detailsState === 'sold-out' ? 'Sold out' : 'Book'
-        }
-      />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { formatInrNumeric } from '../../lib/money';
 import { AddSeatsDialog } from './AddSeatsDialog';
 import { DeleteEventDialog } from './DeleteEventDialog';
 import { EventFormDialog } from './EventFormDialog';
+import { TicketCheckInDialog } from './TicketCheckInDialog';
 
 const CATEGORY_TABS: Array<{ value: '' | EventCategory; label: string }> = [
   { value: '', label: 'All' },
@@ -26,6 +27,7 @@ export function AdminPage() {
   const [categoryFilter, setCategoryFilter] = useState<'' | EventCategory>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventDTO | null>(null);
   const [addSeatsTarget, setAddSeatsTarget] = useState<EventDTO | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EventDTO | null>(null);
@@ -104,6 +106,9 @@ export function AdminPage() {
             />
             Include started events
           </label>
+          <Button type="button" variant="secondary" onClick={() => setCheckInOpen(true)}>
+            Verify Ticket / QR
+          </Button>
           <Button type="button" onClick={openCreateDialog}>
             + Create Event
           </Button>
@@ -404,6 +409,7 @@ export function AdminPage() {
       )}
 
       <EventFormDialog open={formOpen} onOpenChange={setFormOpen} event={editingEvent} />
+      <TicketCheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
       <AddSeatsDialog event={addSeatsTarget} onClose={() => setAddSeatsTarget(null)} />
       <DeleteEventDialog event={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>

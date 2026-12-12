@@ -1,12 +1,22 @@
 import type { Request, Response } from 'express';
-import type { LoginInput, RegisterInput } from './authSchemas.js';
+import type {
+  ForgotPasswordInput,
+  GoogleLoginInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from './authSchemas.js';
 import type { AuthService } from './authService.js';
 
 /**
- * HTTP controller for authentication endpoints.
+ * HTTP controller for authentication and password recovery endpoints.
  */
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  config = (_req: Request, res: Response): void => {
+    res.status(200).json({ data: this.authService.getProviderConfig() });
+  };
 
   register = async (_req: Request, res: Response): Promise<void> => {
     const input = res.locals.body as RegisterInput;
@@ -17,6 +27,24 @@ export class AuthController {
   login = async (_req: Request, res: Response): Promise<void> => {
     const input = res.locals.body as LoginInput;
     const result = await this.authService.login(input);
+    res.status(200).json({ data: result });
+  };
+
+  google = async (_req: Request, res: Response): Promise<void> => {
+    const input = res.locals.body as GoogleLoginInput;
+    const result = await this.authService.loginWithGoogle(input.credential);
+    res.status(200).json({ data: result });
+  };
+
+  forgotPassword = async (_req: Request, res: Response): Promise<void> => {
+    const input = res.locals.body as ForgotPasswordInput;
+    const result = await this.authService.requestPasswordReset(input.email);
+    res.status(200).json({ data: result });
+  };
+
+  resetPassword = async (_req: Request, res: Response): Promise<void> => {
+    const input = res.locals.body as ResetPasswordInput;
+    const result = await this.authService.resetPassword(input.token, input.password);
     res.status(200).json({ data: result });
   };
 }

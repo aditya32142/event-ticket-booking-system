@@ -32,6 +32,7 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
   const [code, setCode] = useState(event?.code ?? '');
   const [name, setName] = useState(event?.name ?? '');
   const [venue, setVenue] = useState(event?.venue ?? '');
+  const [organizerName, setOrganizerName] = useState(event?.organizerName ?? 'Eventix Live');
   const [category, setCategory] = useState<EventCategory>(event?.category ?? 'concert');
   const [dateTimeLocal, setDateTimeLocal] = useState(
     event ? toDateTimeLocalValue(event.dateTime) : '',
@@ -45,10 +46,12 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
 
   const mutation = useMutation({
     mutationFn: async () => {
+      const trimmedOrg = organizerName.trim();
       const payload = {
         code: code.trim().toUpperCase(),
         name: name.trim(),
         venue: venue.trim(),
+        ...(trimmedOrg ? { organizerName: trimmedOrg } : {}),
         category,
         dateTime: new Date(dateTimeLocal).toISOString(),
         ticketPrice: Number(ticketPrice),
@@ -155,14 +158,23 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
         maxLength={150}
       />
 
-      <Input
-        label="Venue"
-        placeholder="Convention Center"
-        value={venue}
-        onChange={(e) => setVenue(e.target.value)}
-        error={errors.venue}
-        maxLength={150}
-      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          label="Venue"
+          placeholder="Convention Center"
+          value={venue}
+          onChange={(e) => setVenue(e.target.value)}
+          error={errors.venue}
+          maxLength={150}
+        />
+        <Input
+          label="Organizer"
+          placeholder="Eventix Live"
+          value={organizerName}
+          onChange={(e) => setOrganizerName(e.target.value)}
+          maxLength={150}
+        />
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input

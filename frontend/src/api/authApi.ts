@@ -1,5 +1,9 @@
 import { apiRequest } from './client';
-import type { UserDTO } from './types';
+import type { AuthProviderConfigDTO, UserDTO } from './types';
+
+export function getAuthProviderConfig(): Promise<AuthProviderConfigDTO> {
+  return apiRequest<AuthProviderConfigDTO>('/auth/config', { skipAuthRedirect: true });
+}
 
 export function registerUser(input: {
   name: string;
@@ -20,6 +24,33 @@ export function loginUser(input: {
   return apiRequest<{ token: string; user: UserDTO }>('/auth/login', {
     method: 'POST',
     body: input,
+    skipAuthRedirect: true,
+  });
+}
+
+export function loginWithGoogle(credential: string): Promise<{ token: string; user: UserDTO }> {
+  return apiRequest<{ token: string; user: UserDTO }>('/auth/google', {
+    method: 'POST',
+    body: { credential },
+    skipAuthRedirect: true,
+  });
+}
+
+export function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+    skipAuthRedirect: true,
+  });
+}
+
+export function resetPasswordWithToken(
+  token: string,
+  password: string,
+): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>('/auth/reset-password', {
+    method: 'POST',
+    body: { token, password },
     skipAuthRedirect: true,
   });
 }

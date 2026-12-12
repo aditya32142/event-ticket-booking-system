@@ -24,6 +24,12 @@ const eventVenueSchema = z
   .min(1, 'Venue must not be blank')
   .max(150, 'Venue must be at most 150 characters');
 
+const organizerNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Organizer name must not be blank')
+  .max(120, 'Organizer name must be at most 120 characters');
+
 const eventCategorySchema = z.enum(EVENT_CATEGORIES, {
   required_error: 'Category is required',
   invalid_type_error: 'Category must be one of concert, conference, sports, theatre',
@@ -60,6 +66,7 @@ export const createEventSchema = z
     code: eventCodeSchema,
     name: eventNameSchema,
     venue: eventVenueSchema,
+    organizerName: organizerNameSchema.optional(),
     category: eventCategorySchema,
     dateTime: eventDateTimeSchema,
     ticketPrice: ticketPriceSchema,
@@ -72,6 +79,7 @@ export const updateEventSchema = z
     code: eventCodeSchema,
     name: eventNameSchema,
     venue: eventVenueSchema,
+    organizerName: organizerNameSchema.optional(),
     category: eventCategorySchema,
     dateTime: eventDateTimeSchema,
     ticketPrice: ticketPriceSchema,
@@ -86,7 +94,11 @@ export const updateEventSchema = z
           path: [key],
           message: `Cannot edit ${key} here; use the add-seats endpoint instead`,
         });
-      } else if (!['code', 'name', 'venue', 'category', 'dateTime', 'ticketPrice'].includes(key)) {
+      } else if (
+        !['code', 'name', 'venue', 'organizerName', 'category', 'dateTime', 'ticketPrice'].includes(
+          key,
+        )
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [key],

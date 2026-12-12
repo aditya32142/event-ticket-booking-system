@@ -14,6 +14,9 @@ export function EventDetailsDialog({
   onBook,
   bookDisabled,
   bookLabel,
+  isFollowingOrganizer,
+  onToggleOrganizerFollow,
+  followPending,
 }: {
   event: EventDTO | null;
   open: boolean;
@@ -21,9 +24,13 @@ export function EventDetailsDialog({
   onBook: (event: EventDTO) => void;
   bookDisabled: boolean;
   bookLabel: string;
+  isFollowingOrganizer?: boolean;
+  onToggleOrganizerFollow?: (organizerName: string) => void;
+  followPending?: boolean;
 }) {
   if (!event) return null;
   const media = getEventMedia(event);
+  const organizer = event.organizerName ?? 'Eventix Live';
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={event.name} description={`Code: ${event.code}`}>
@@ -41,6 +48,27 @@ export function EventDetailsDialog({
           </span>
         </div>
         <dl className="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 border border-slate-200 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <dt className="text-xs font-medium text-slate-500 uppercase">Organizer</dt>
+              <dd className="font-semibold text-slate-900">{organizer}</dd>
+            </div>
+            {onToggleOrganizerFollow && (
+              <button
+                type="button"
+                aria-pressed={Boolean(isFollowingOrganizer)}
+                disabled={followPending}
+                onClick={() => onToggleOrganizerFollow(organizer)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                  isFollowingOrganizer
+                    ? 'bg-violet-600 text-white border-violet-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-violet-400 hover:text-violet-700'
+                }`}
+              >
+                {isFollowingOrganizer ? 'Following Organizer' : '+ Follow Organizer'}
+              </button>
+            )}
+          </div>
           <div>
             <dt className="text-xs font-medium text-slate-500 uppercase">Venue</dt>
             <dd className="font-semibold text-slate-900">{event.venue}</dd>

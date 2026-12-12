@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../api/client';
 import { server } from '../../test/server';
 import { renderWithProviders } from '../../test/renderWithProviders';
 import { bookingConfirmed, eventOpen, eventSoldOut, makeFakeJwt, userAsha } from '../../test/fixtures';
-import { DashboardPage } from './DashboardPage';
+import { ExploreEventsPage } from './ExploreEventsPage';
 
 function signInAsUser() {
   window.localStorage.setItem(
@@ -34,7 +34,7 @@ describe('Dashboard, Search & Booking flow (UI-06 to UI-08, UI-12, UI-13)', () =
       }),
     );
 
-    renderWithProviders(<DashboardPage />);
+    renderWithProviders(<ExploreEventsPage />);
     expect(screen.getByLabelText(/loading events/i)).toBeInTheDocument();
 
     expect(await screen.findByText(/database down/i)).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('Dashboard, Search & Booking flow (UI-06 to UI-08, UI-12, UI-13)', () =
       }),
     );
 
-    renderWithProviders(<DashboardPage />);
+    renderWithProviders(<ExploreEventsPage />);
     const explore = screen.getByRole('region', { name: /explore upcoming events/i });
     expect(await within(explore).findByText('Indie Rock Night')).toBeInTheDocument();
 
@@ -107,7 +107,7 @@ describe('Dashboard, Search & Booking flow (UI-06 to UI-08, UI-12, UI-13)', () =
       }),
     );
 
-    renderWithProviders(<DashboardPage />);
+    renderWithProviders(<ExploreEventsPage />);
     await user.click(await screen.findByRole('button', { name: /^book$/i }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe('Dashboard, Search & Booking flow (UI-06 to UI-08, UI-12, UI-13)', () =
       }),
     );
 
-    renderWithProviders(<DashboardPage />);
+    renderWithProviders(<ExploreEventsPage />);
     await user.click(await screen.findByRole('button', { name: /^book$/i }));
 
     const input = screen.getByLabelText(/^tickets$/i);

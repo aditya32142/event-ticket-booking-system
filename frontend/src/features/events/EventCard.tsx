@@ -18,12 +18,18 @@ export function EventCard({
   event,
   now,
   mediaOverride,
+  isFollowing,
+  followPending,
+  onToggleFollow,
   onBook,
   onDetails,
 }: {
   event: EventDTO;
   now: Date;
   mediaOverride?: EventMediaItem;
+  isFollowing?: boolean;
+  followPending?: boolean;
+  onToggleFollow?: (event: EventDTO) => void;
   onBook: (event: EventDTO) => void;
   onDetails?: (event: EventDTO) => void;
 }) {
@@ -60,7 +66,30 @@ export function EventCard({
         </div>
 
         <div className="p-5">
-          <h2 className="text-lg font-bold text-slate-900 leading-snug mb-3">{event.name}</h2>
+          <div className="flex items-start justify-between gap-2 mb-2.5">
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-slate-900 leading-snug">{event.name}</h2>
+              <p className="text-xs font-medium text-slate-500 mt-0.5 truncate">
+                by {event.organizerName ?? 'Eventix Live'}
+              </p>
+            </div>
+            {onToggleFollow && (
+              <button
+                type="button"
+                aria-pressed={Boolean(isFollowing)}
+                aria-label={isFollowing ? `Unfollow ${event.name}` : `Follow ${event.name}`}
+                disabled={followPending}
+                onClick={() => onToggleFollow(event)}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                  isFollowing
+                    ? 'bg-violet-600 text-white border-violet-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:border-violet-400 hover:text-violet-700'
+                }`}
+              >
+                {isFollowing ? 'Following' : '+ Follow'}
+              </button>
+            )}
+          </div>
 
           <dl className="space-y-2 text-sm text-slate-600">
             <div className="flex items-start gap-2">

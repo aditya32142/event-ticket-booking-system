@@ -27,5 +27,7 @@ export function createTestPgPool(maxConnections = 10): Pool {
  * Clears all application tables between integration tests while preserving schema.
  */
 export async function truncateAllTables(pool: Pool): Promise<void> {
-  await pool.query('TRUNCATE TABLE bookings, events, users RESTART IDENTITY CASCADE');
+  await pool.query(
+    'TRUNCATE TABLE notifications, event_follows, organizer_follows, password_reset_tokens, bookings, events, users RESTART IDENTITY CASCADE',
+  );
 }

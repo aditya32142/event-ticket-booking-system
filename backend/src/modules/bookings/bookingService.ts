@@ -2,7 +2,10 @@ import { hasEventStarted } from '../../domain/bookingPolicy.js';
 import type { Clock } from '../../domain/clock.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../domain/errors.js';
 import { calculateTotalPrice } from '../../domain/money.js';
+import { extractTicketCode, generateBookingTicketPdf } from '../../services/ticketPassService.js';
+import type { UserRole } from '../../services/tokenService.js';
 import type { EventCategoryDto } from '../events/eventService.js';
+import type { NotificationService } from '../notifications/notificationService.js';
 import { toBookingDto } from './bookingMappers.js';
 
 export type BookingStatusDto = 'confirmed' | 'cancelled';
@@ -12,6 +15,7 @@ export interface BookingEventSummaryDTO {
   code: string;
   name: string;
   venue: string;
+  organizerName: string;
   category: EventCategoryDto;
   dateTime: string;
 }
@@ -19,14 +23,25 @@ export interface BookingEventSummaryDTO {
 export interface BookingDTO {
   id: string;
   eventId: string;
+  ticketCode: string;
   tickets: number;
   unitPrice: number;
   totalPrice: number;
   status: BookingStatusDto;
   bookedAt: string;
   cancelledAt: string | null;
+  checkedInAt: string | null;
   canCancel: boolean;
   event: BookingEventSummaryDTO;
+}
+
+export interface TicketValidationResult {
+  valid: true;
+  booking: BookingDTO;
+  attendee: {
+    name: string;
+    email: string;
+  };
 }
 
 export interface ReservedEventRow {
@@ -34,6 +49,7 @@ export interface ReservedEventRow {
   code: string;
   name: string;
   venue: string;
+  organizerName?: string;
   category: EventCategoryDto;
   dateTime: Date;
   ticketPrice: number;
@@ -44,19 +60,31 @@ export interface PersistedBookingWithEvent {
   id: string;
   userId: string;
   eventId: string;
+  ticketCode?: string;
   tickets: number;
   unitPrice: number;
   totalPrice: number;
   status: BookingStatusDto;
   bookedAt: Date;
   cancelledAt: Date | null;
+  checkedInAt?: Date | null;
   event: {
     id: string;
     code: string;
     name: string;
     venue: string;
+    organizerName?: string;
     category: EventCategoryDto;
     dateTime: Date;
+  };
+}
+
+export interface BookingWithAttendee extends PersistedBookingWithEvent {
+  ticketCode: string;
+  checkedInAt: Date | null;
+  attendee: {
+    name: string;
+    email: string;
   };
 }
 
@@ -75,12 +103,14 @@ export interface BookingTxRepository {
   }): Promise<{
     id: string;
     eventId: string;
+    ticketCode?: string;
     tickets: number;
     unitPrice: number;
     totalPrice: number;
     status: BookingStatusDto;
     bookedAt: Date;
     cancelledAt: Date | null;
+    checkedInAt?: Date | null;
   }>;
   findBookingWithEvent(bookingId: string): Promise<PersistedBookingWithEvent | null>;
   markCancelledIfConfirmed(bookingId: string, cancelledAt: Date): Promise<number>;
@@ -93,16 +123,20 @@ export interface TransactionRunner {
 
 export interface BookingQueryRepository {
   listByUser(userId: string): Promise<PersistedBookingWithEvent[]>;
+  findWithAttendeeById?(bookingId: string): Promise<BookingWithAttendee | null>;
+  findWithAttendeeByTicketCode?(ticketCode: string): Promise<BookingWithAttendee | null>;
+  markCheckedIn?(bookingId: string, checkedInAt: Date): Promise<number>;
 }
 
 /**
- * Coordinates transactional ticket booking, cancellation, and user booking history.
+ * Coordinates transactional ticket booking, cancellation, PDF/QR passes, and notifications.
  */
 export class BookingService {
   constructor(
     private readonly txRunner: TransactionRunner,
     private readonly clock: Clock,
     private readonly queryRepo?: BookingQueryRepository,
+    private readonly notifications?: NotificationService,
   ) {}
 
   async listMyBookings(userId: string): Promise<BookingDTO[]> {
@@ -114,7 +148,7 @@ export class BookingService {
   async book(userId: string, eventId: string, tickets: number): Promise<BookingDTO> {
     const now = this.clock.now();
 
-    return this.txRunner.run(async (tx) => {
+    const result = await this.txRunner.run(async (tx) => {
       const reserved = await tx.reserveEventSeats(eventId, tickets, now);
 
       if (!reserved) {
@@ -160,12 +194,31 @@ export class BookingService {
         now,
       );
     });
+
+    if (this.notifications) {
+      await this.notifications
+        .dispatch([
+          {
+            userId,
+            type: 'BOOKING_CONFIRMED',
+            title: `Booking confirmed: ${result.event.name}`,
+            message: `Confirmed ${result.tickets} ticket${result.tickets === 1 ? '' : 's'} for ${result.event.name}. Pass code: ${result.ticketCode}.`,
+            eventId: result.eventId,
+            bookingId: result.id,
+          },
+        ])
+        .catch(() => {
+          // Notification persistence must never revert a committed ticket booking.
+        });
+    }
+
+    return result;
   }
 
   async cancel(userId: string, bookingId: string): Promise<BookingDTO> {
     const now = this.clock.now();
 
-    return this.txRunner.run(async (tx) => {
+    const cancelled = await this.txRunner.run(async (tx) => {
       const booking = await tx.findBookingWithEvent(bookingId);
       if (!booking) {
         throw new NotFoundError('BOOKING_NOT_FOUND', 'Booking not found');
@@ -199,5 +252,98 @@ export class BookingService {
         now,
       );
     });
+
+    if (this.notifications) {
+      await this.notifications
+        .dispatch([
+          {
+            userId,
+            type: 'BOOKING_CANCELLED',
+            title: `Booking cancelled: ${cancelled.event.name}`,
+            message: `Cancelled ${cancelled.tickets} ticket${cancelled.tickets === 1 ? '' : 's'} for ${cancelled.event.name}. Seats have been returned.`,
+            eventId: cancelled.eventId,
+            bookingId: cancelled.id,
+          },
+        ])
+        .catch(() => {
+          // Notification persistence must never revert a committed cancellation.
+        });
+    }
+
+    return cancelled;
+  }
+
+  async generateTicketPdf(
+    callerId: string,
+    callerRole: UserRole,
+    bookingId: string,
+  ): Promise<{ filename: string; buffer: Buffer }> {
+    if (!this.queryRepo?.findWithAttendeeById) {
+      throw new NotFoundError('BOOKING_NOT_FOUND', 'Booking not found');
+    }
+
+    const record = await this.queryRepo.findWithAttendeeById(bookingId);
+    if (!record) {
+      throw new NotFoundError('BOOKING_NOT_FOUND', 'Booking not found');
+    }
+    if (record.userId !== callerId && callerRole !== 'admin') {
+      throw new ForbiddenError('You do not have permission to download this ticket');
+    }
+
+    const buffer = await generateBookingTicketPdf({
+      ticketCode: record.ticketCode,
+      bookingId: record.id,
+      attendeeName: record.attendee.name,
+      attendeeEmail: record.attendee.email,
+      tickets: record.tickets,
+      unitPrice: record.unitPrice,
+      totalPrice: record.totalPrice,
+      status: record.status,
+      bookedAt: record.bookedAt,
+      checkedInAt: record.checkedInAt,
+      event: {
+        code: record.event.code,
+        name: record.event.name,
+        venue: record.event.venue,
+        organizerName: record.event.organizerName ?? 'Eventix Live',
+        category: record.event.category,
+        dateTime: record.event.dateTime,
+      },
+    });
+
+    return {
+      filename: `eventix-${record.ticketCode}.pdf`,
+      buffer,
+    };
+  }
+
+  async validateTicket(rawCode: string): Promise<TicketValidationResult> {
+    if (!this.queryRepo?.findWithAttendeeByTicketCode || !this.queryRepo.markCheckedIn) {
+      throw new NotFoundError('TICKET_NOT_FOUND', 'Ticket pass not found');
+    }
+
+    const ticketCode = extractTicketCode(rawCode);
+    const record = await this.queryRepo.findWithAttendeeByTicketCode(ticketCode);
+    if (!record) {
+      throw new NotFoundError('TICKET_NOT_FOUND', 'No booking matches that ticket code');
+    }
+    if (record.status === 'cancelled') {
+      throw new ConflictError('TICKET_CANCELLED', 'This booking pass has been cancelled');
+    }
+    if (record.checkedInAt) {
+      throw new ConflictError('ALREADY_CHECKED_IN', 'This ticket pass has already been checked in');
+    }
+
+    const now = this.clock.now();
+    const updated = await this.queryRepo.markCheckedIn(record.id, now);
+    if (updated === 0) {
+      throw new ConflictError('ALREADY_CHECKED_IN', 'This ticket pass has already been checked in');
+    }
+
+    return {
+      valid: true,
+      booking: toBookingDto({ ...record, checkedInAt: now }, now),
+      attendee: record.attendee,
+    };
   }
 }

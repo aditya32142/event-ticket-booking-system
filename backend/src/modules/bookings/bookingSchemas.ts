@@ -18,4 +18,15 @@ export const bookingIdParamSchema = z.object({
   id: z.string().uuid('Booking ID must be a valid UUID'),
 });
 
+export const validateTicketSchema = z
+  .object({
+    ticketCode: z
+      .string({ required_error: 'Ticket code is required' })
+      .trim()
+      .min(1, 'Ticket code is required')
+      .max(512, 'Ticket code is too long'),
+  })
+  .strict();
+
 export type BookTicketsInput = z.infer<typeof bookTicketsSchema>;
+export type ValidateTicketInput = z.infer<typeof validateTicketSchema>;

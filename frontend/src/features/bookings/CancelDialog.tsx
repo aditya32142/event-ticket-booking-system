@@ -31,6 +31,7 @@ export function CancelDialog({
       showToast('Booking cancelled and seats returned.');
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       void queryClient.invalidateQueries({ queryKey: ['events'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       onOpenChange(false);
     },
     onError: (err) => {

@@ -7,6 +7,7 @@ import { Input } from '../../components/Input';
 import { validateLoginForm, type FieldErrors } from '../../lib/validators';
 import { useAuth } from './AuthContext';
 import { AuthShell } from './AuthShell';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 export function LoginPage() {
   const { setSession, sessionExpired, clearSessionExpired } = useAuth();
@@ -92,10 +93,20 @@ export function LoginPage() {
           error={fieldErrors.password}
           placeholder="••••••••"
         />
+        <div className="flex justify-end -mt-1">
+          <Link
+            to="/forgot-password"
+            className="text-xs font-semibold text-violet-700 hover:text-violet-800"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <Button type="submit" fullWidth disabled={submitting} className="mt-1">
           {submitting ? 'Signing in...' : 'Sign In'}
         </Button>
       </form>
+
+      <GoogleSignInButton mode="signin" />
 
       <p className="mt-6 text-center text-sm text-slate-600">
         Don&apos;t have an account?{' '}

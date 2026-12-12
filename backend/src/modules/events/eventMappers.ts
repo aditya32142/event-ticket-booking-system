@@ -31,6 +31,7 @@ export function toEventDto(event: Event): EventDTO {
     code: event.code,
     name: event.name,
     venue: event.venue,
+    organizerName: event.organizerName,
     category: ENUM_TO_CATEGORY[event.category],
     dateTime: event.dateTime.toISOString(),
     ticketPrice: Number(event.ticketPrice.toString()),

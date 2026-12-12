@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthContext';
 import { BrandLogo } from './BrandLogo';
 
 export function Footer() {
+  const { user } = useAuth();
+  const exploreBase = user ? '/explore' : '/';
+
   return (
     <footer className="bg-[#120d26] text-slate-300 border-t border-indigo-950/60 mt-auto">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
@@ -20,22 +24,22 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-sm">
               <li>
-                <Link to="/?category=concert" className="hover:text-white transition-colors">
+                <Link to={`${exploreBase}?category=concert`} className="hover:text-white transition-colors">
                   Concerts
                 </Link>
               </li>
               <li>
-                <Link to="/?category=conference" className="hover:text-white transition-colors">
+                <Link to={`${exploreBase}?category=conference`} className="hover:text-white transition-colors">
                   Conferences
                 </Link>
               </li>
               <li>
-                <Link to="/?category=sports" className="hover:text-white transition-colors">
+                <Link to={`${exploreBase}?category=sports`} className="hover:text-white transition-colors">
                   Sports
                 </Link>
               </li>
               <li>
-                <Link to="/?category=theatre" className="hover:text-white transition-colors">
+                <Link to={`${exploreBase}?category=theatre`} className="hover:text-white transition-colors">
                   Theatre
                 </Link>
               </li>
@@ -86,6 +90,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/faq" className="hover:text-white transition-colors">
+                  FAQ
+                </Link>
+              </li>
+              <li>
                 <Link to="/info/support" className="hover:text-white transition-colors">
                   Help &amp; Support
                 </Link>
@@ -119,7 +128,7 @@ export function Footer() {
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
           <p>© {new Date().getFullYear()} Eventix Ticketing Platform. All rights reserved.</p>
-          <p>Protected by transactional PostgreSQL seat reservation.</p>
+          <p>Live events, instant seat confirmation &amp; digital QR passes.</p>
         </div>
       </div>
     </footer>

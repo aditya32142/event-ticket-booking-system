@@ -45,7 +45,7 @@ describe('Authentication API (AUTH-01 to AUTH-03, AUTH-07 to AUTH-13)', () => {
     const userRow = await db.prisma.user.findUnique({ where: { email: 'asha@example.com' } });
     expect(userRow).not.toBeNull();
     expect(userRow!.passwordHash).not.toBe('Password123!');
-    expect(await bcrypt.compare('Password123!', userRow!.passwordHash)).toBe(true);
+    expect(await bcrypt.compare('Password123!', userRow!.passwordHash ?? '')).toBe(true);
   });
 
   it('AUTH-03: rejects duplicate email in different case with 409 EMAIL_TAKEN', async () => {

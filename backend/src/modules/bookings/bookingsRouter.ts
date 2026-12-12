@@ -1,10 +1,11 @@
 import { Router, type RequestHandler } from 'express';
-import { validateParams } from '../../middleware/validate.js';
+import { authorize } from '../../middleware/auth.js';
+import { validateBody, validateParams } from '../../middleware/validate.js';
 import type { BookingController } from './bookingController.js';
-import { bookingIdParamSchema } from './bookingSchemas.js';
+import { bookingIdParamSchema, validateTicketSchema } from './bookingSchemas.js';
 
 /**
- * Mounts /api/bookings endpoints with JWT authentication.
+ * Mounts /api/bookings endpoints with JWT authentication and admin validation guard.
  */
 export function createBookingsRouter(
   authenticate: RequestHandler,
@@ -14,6 +15,13 @@ export function createBookingsRouter(
   router.use(authenticate);
 
   router.get('/me', controller.listMine);
+  router.post(
+    '/validate-ticket',
+    authorize('admin'),
+    validateBody(validateTicketSchema),
+    controller.validateTicket,
+  );
+  router.get('/:id/ticket.pdf', validateParams(bookingIdParamSchema), controller.downloadPdf);
   router.post('/:id/cancel', validateParams(bookingIdParamSchema), controller.cancel);
 
   return router;

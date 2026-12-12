@@ -7,6 +7,7 @@ import { Input } from '../../components/Input';
 import { validateRegisterForm, type FieldErrors } from '../../lib/validators';
 import { useAuth } from './AuthContext';
 import { AuthShell } from './AuthShell';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 export function RegisterPage() {
   const { setSession } = useAuth();
@@ -102,6 +103,8 @@ export function RegisterPage() {
           {submitting ? 'Creating account...' : 'Register'}
         </Button>
       </form>
+
+      <GoogleSignInButton mode="signup" />
 
       <p className="mt-6 text-center text-sm text-slate-600">
         Already have an account?{' '}

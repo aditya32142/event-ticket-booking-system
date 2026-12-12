@@ -121,13 +121,14 @@ node scripts/generate-test-report.mjs
 
 ## Test Report & Coverage Summary
 
-Latest full run recorded in [docs/test-report/REPORT.md](docs/test-report/REPORT.md) (`Node v24.18.0`, against PostgreSQL 16):
+Latest verified test runs:
 
 | Suite | Test Files | Tests Passed | Statements | Branches | Functions | Lines |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Backend (`backend/`)** | 19 passed (19) | 106 passed (106) | 96.14% | 85.71% | 100.00% | 96.12% |
-| **Frontend (`frontend/`)** | 9 passed (9) | 31 passed (31) | 80.06% | 73.08% | 72.63% | 82.98% |
-| **Total** | **28 passed** | **137 passed** | — | — | — | — |
+| **Backend (`backend/`) — Unit + Full PostgreSQL Integration Matrix** | 21 suites (10 unit passed locally; integration runs in GitHub Actions PostgreSQL 16 CI) | 31 unit passed locally + integration suites | — | — | — | — |
+| **Frontend (`frontend/`) — Vitest + MSW (`v5.1.2`)** | 10 passed (10) | 38 passed (38) | 76.45% | 69.99% | 71.11% | 78.84% |
+
+Previous full local PostgreSQL 16 baseline (`137 passed` across `28` files) is recorded in [docs/test-report/REPORT.md](docs/test-report/REPORT.md).
 
 > **TDD Git History Note:** This repository preserves explicit `RED → GREEN → REFACTOR` commit pairs on `main`. Intentional `RED` commits add failing tests first and therefore show red CI checks by design before the immediately following `GREEN` commit turns CI green.
 
@@ -152,7 +153,6 @@ I used AI coding assistants collaboratively throughout the planning and TDD impl
 ## Deliberately Out of Scope (v1)
 
 - Third-party payment gateway integration & refunds
-- PDF / QR ticket generation and email notifications
 - Automated waitlists or seat-hold timers
 - Multi-currency localization (prices formatted in `₹` / INR numeric format)
 
@@ -160,6 +160,8 @@ I used AI coding assistants collaboratively throughout the planning and TDD impl
 
 ## Deployment Notes (Render + Neon + Vercel)
 
-- **PostgreSQL:** Provision a Neon PostgreSQL database and obtain its pooled connection string (`DATABASE_URL`).
-- **Backend (Render):** Use the included [render.yaml](render.yaml) Blueprint (`rootDir: backend`), set `DATABASE_URL` and `CORS_ORIGIN` (`https://<your-vercel-domain>`), and verify `/api/health/ready`.
+- **PostgreSQL:** Provision a Neon PostgreSQL database and obtain its pooled connection string (`DATABASE_URL`) and direct migration string (`DIRECT_URL`).
+- **Backend (Render):** Use the included [render.yaml](render.yaml) Blueprint (`rootDir: backend`), set `DATABASE_URL`, `DIRECT_URL`, and `CORS_ORIGIN` (`https://<your-vercel-domain>`), and verify `/api/health/ready`.
+  - **Optional Google Sign-In:** Set `GOOGLE_CLIENT_ID` on Render (and optionally `VITE_GOOGLE_CLIENT_ID` on Vercel, though the frontend also fetches `GET /api/auth/config` automatically).
+  - **Optional Forgot/Reset Password Emails:** Set `FRONTEND_URL` (`https://geteventix.vercel.app`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` on Render.
 - **Frontend (Vercel):** Import the repository with `Root Directory: frontend`, set `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`, and deploy ([frontend/vercel.json](frontend/vercel.json) handles client-side route fallback).

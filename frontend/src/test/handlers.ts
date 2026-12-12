@@ -12,6 +12,12 @@ import {
 } from './fixtures';
 
 export const defaultHandlers = [
+  http.get(`${API_BASE_URL}/auth/config`, () => {
+    return HttpResponse.json({
+      data: { googleClientId: null, emailResetEnabled: false },
+    });
+  }),
+
   http.post(`${API_BASE_URL}/auth/register`, async ({ request }) => {
     const body = (await request.json()) as { name: string; email: string };
     return HttpResponse.json(
@@ -69,6 +75,18 @@ export const defaultHandlers = [
   http.get(`${API_BASE_URL}/bookings/me`, () => {
     return HttpResponse.json({
       data: [bookingConfirmed, bookingCancelled, bookingStartedEvent],
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/notifications`, () => {
+    return HttpResponse.json({
+      data: { notifications: [], unreadCount: 0 },
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/follows`, () => {
+    return HttpResponse.json({
+      data: { eventIds: [], organizers: [] },
     });
   }),
 ];

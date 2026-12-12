@@ -15,6 +15,7 @@ export interface CreateEventPayload {
   code: string;
   name: string;
   venue: string;
+  organizerName?: string;
   category: EventCategory;
   dateTime: string;
   ticketPrice: number;
