@@ -14,6 +14,7 @@ describe('Ticket pass & QR scan flow (RED)', () => {
       ),
     ).toBe('ETX-9B270A0037');
     expect(extractTicketCode('ETX-9B270A0037')).toBe('ETX-9B270A0037');
+    expect(extractTicketCode('{invalid-json')).toBe('{INVALID-JSON');
   });
 
   it('generateBookingTicketPdf renders event banner (data URL & fallback) and seat details into a valid PDF', async () => {
@@ -85,6 +86,87 @@ describe('Ticket pass & QR scan flow (RED)', () => {
       },
     });
     expect(fallback.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+
+    const onePxBuffer = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(onePxBuffer, { status: 200, headers: { 'content-type': 'image/png' } }),
+      )
+      .mockRejectedValueOnce(new Error('network error'));
+
+    const httpBanner = await generateBookingTicketPdf({
+      ticketCode: 'ETX-9B270A0039',
+      bookingId: 'b3',
+      attendeeName: 'Aditya Wattamwar',
+      attendeeEmail: 'aditya@example.com',
+      tickets: 1,
+      unitPrice: 500,
+      totalPrice: 500,
+      status: 'confirmed',
+      bookedAt: new Date('2026-12-12T10:00:00.000Z'),
+      checkedInAt: new Date('2026-12-12T11:00:00.000Z'),
+      event: {
+        code: 'HTTP-IMG',
+        name: 'HTTP Banner Event',
+        venue: 'Arena',
+        organizerName: 'Eventix Live',
+        category: 'concert',
+        dateTime: new Date('2026-12-20T14:49:00.000Z'),
+        imageUrl: 'https://example.com/banner.png',
+      },
+    });
+    expect(httpBanner.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+
+    const failedFetchBanner = await generateBookingTicketPdf({
+      ticketCode: 'ETX-9B270A0040',
+      bookingId: 'b4',
+      attendeeName: 'Aditya Wattamwar',
+      attendeeEmail: 'aditya@example.com',
+      tickets: 1,
+      unitPrice: 500,
+      totalPrice: 500,
+      status: 'confirmed',
+      bookedAt: new Date('2026-12-12T10:00:00.000Z'),
+      checkedInAt: null,
+      event: {
+        code: 'HTTP-ERR',
+        name: 'HTTP Error Banner',
+        venue: 'Arena',
+        organizerName: 'Eventix Live',
+        category: 'concert',
+        dateTime: new Date('2026-12-20T14:49:00.000Z'),
+        imageUrl: 'https://example.com/fail.png',
+      },
+    });
+    expect(failedFetchBanner.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    fetchSpy.mockRestore();
+
+    const corruptDataUrl = await generateBookingTicketPdf({
+      ticketCode: 'ETX-9B270A0041',
+      bookingId: 'b5',
+      attendeeName: 'Aditya Wattamwar',
+      attendeeEmail: 'aditya@example.com',
+      tickets: 1,
+      unitPrice: 500,
+      totalPrice: 500,
+      status: 'confirmed',
+      bookedAt: new Date('2026-12-12T10:00:00.000Z'),
+      checkedInAt: null,
+      event: {
+        code: 'BAD-IMG',
+        name: 'Corrupt Image Fallback',
+        venue: 'Arena',
+        organizerName: 'Eventix Live',
+        category: 'concert',
+        dateTime: new Date('2026-12-20T14:49:00.000Z'),
+        imageUrl: 'data:image/png;base64,bm90LWEtcG5n',
+      },
+    });
+    expect(corruptDataUrl.subarray(0, 5).toString('utf8')).toBe('%PDF-');
   });
 
   it('BookingService.getPublicPass returns pass details by ticketCode', async () => {
@@ -144,5 +226,8 @@ describe('Ticket pass & QR scan flow (RED)', () => {
     expect(pass.ticketCode).toBe('ETX-9B270A0037');
     expect(pass.event.imageUrl).toBe('https://example.com/rock.jpg');
     expect(pass.items?.[0]?.seatLabel).toBe('C3');
+
+    (queryRepo.findWithAttendeeByTicketCode as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    await expect(service.getPublicPass('ETX-MISSING')).rejects.toThrow(/No booking matches/i);
   });
 });
