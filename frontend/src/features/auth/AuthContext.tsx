@@ -57,6 +57,7 @@ export interface AuthContextValue {
   isWakingServer: boolean;
   clearSessionExpired: () => void;
   setSession: (token: string, user: UserDTO) => void;
+  updateUser: (user: UserDTO) => void;
   logout: () => void;
 }
 
@@ -81,6 +82,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [queryClient],
   );
+
+  const updateUser = useCallback((user: UserDTO) => {
+    setSessionState((prev) => {
+      if (!prev) return prev;
+      const next: StoredSession = { token: prev.token, user };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const logout = useCallback(() => {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -119,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isWakingServer,
         clearSessionExpired,
         setSession,
+        updateUser,
         logout,
       }}
     >

@@ -57,3 +57,13 @@ export function resetPasswordWithToken(
     skipAuthRedirect: true,
   });
 }
+
+export function updateMyProfile(input: {
+  username?: string | null;
+  avatarUrl?: string | null;
+}): Promise<{ user: UserDTO }> {
+  return apiRequest<{ user: UserDTO }>('/auth/profile', {
+    method: 'PATCH',
+    body: input,
+  });
+}

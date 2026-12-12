@@ -1,17 +1,27 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { listUpcomingEvents } from '../api/eventsApi';
 import {
   listMyNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from '../api/notificationsApi';
+import type { EventCategory } from '../api/types';
 import { useAuth } from '../features/auth/AuthContext';
 import { formatLocalDateTime } from '../lib/dates';
+import { getDisplayName } from '../lib/displayName';
 import { BrandLogo } from './BrandLogo';
 import { Button } from './Button';
 import { Footer } from './Footer';
 import { ServerWakeBanner } from './ServerWakeBanner';
+
+const NAV_CATEGORIES: Array<{ value: EventCategory; label: string }> = [
+  { value: 'concert', label: 'Concerts' },
+  { value: 'conference', label: 'Conferences' },
+  { value: 'sports', label: 'Sports' },
+  { value: 'theatre', label: 'Theatre' },
+];
 
 function getInitials(name?: string): string {
   if (!name) return 'U';
@@ -29,9 +39,30 @@ export function PortalLayout({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [openCategory, setOpenCategory] = useState<EventCategory | null>(null);
 
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const notifMenuRef = useRef<HTMLDivElement | null>(null);
+  const categoryMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const upcomingEventsQuery = useQuery({
+    queryKey: ['events', 'upcoming'],
+    queryFn: listUpcomingEvents,
+    enabled: Boolean(user),
+  });
+
+  const eventsByCategory = useMemo(() => {
+    const grouped: Record<EventCategory, typeof upcomingEventsQuery.data> = {
+      concert: [],
+      conference: [],
+      sports: [],
+      theatre: [],
+    };
+    for (const evt of upcomingEventsQuery.data ?? []) {
+      grouped[evt.category]?.push(evt);
+    }
+    return grouped;
+  }, [upcomingEventsQuery.data]);
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
@@ -59,11 +90,15 @@ export function PortalLayout({ children }: { children: ReactNode }) {
       if (notifMenuRef.current && !notifMenuRef.current.contains(target)) {
         setNotifOpen(false);
       }
+      if (categoryMenuRef.current && !categoryMenuRef.current.contains(target)) {
+        setOpenCategory(null);
+      }
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setAccountMenuOpen(false);
         setNotifOpen(false);
+        setOpenCategory(null);
       }
     }
     document.addEventListener('mousedown', handleOutsideClick);
@@ -84,6 +119,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
 
   const notifications = notificationsQuery.data?.notifications ?? [];
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
+  const displayName = getDisplayName(user);
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors duration-150 ${
@@ -129,19 +165,99 @@ export function PortalLayout({ children }: { children: ReactNode }) {
             />
           </div>
 
-          <div className="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600">
-            <Link to="/explore" className="px-3 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-700 transition-colors">
-              Explore Events
-            </Link>
-            <Link to="/faq" className="px-3 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-700 transition-colors">
-              FAQ
-            </Link>
-            <Link to="/info/support" className="px-3 py-1.5 rounded-lg hover:bg-violet-50 hover:text-violet-700 transition-colors">
-              Support
-            </Link>
-          </div>
+          <nav
+            ref={categoryMenuRef}
+            aria-label="Event categories navigation"
+            className="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600"
+          >
+            {NAV_CATEGORIES.map((cat) => {
+              const items = eventsByCategory[cat.value] ?? [];
+              const isOpen = openCategory === cat.value;
+              return (
+                <div key={cat.value} className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={isOpen}
+                    onClick={() => {
+                      setNotifOpen(false);
+                      setAccountMenuOpen(false);
+                      setOpenCategory((prev) => (prev === cat.value ? null : cat.value));
+                    }}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                      isOpen
+                        ? 'bg-violet-50 text-violet-700 font-semibold'
+                        : 'hover:bg-violet-50 hover:text-violet-700'
+                    }`}
+                  >
+                    <span>{cat.label}</span>
+                    <svg className="h-3.5 w-3.5 opacity-70" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path
+                        fillRule="evenodd"
+                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </button>
+
+                  {isOpen && (
+                    <div
+                      role="menu"
+                      aria-label={`${cat.label} events`}
+                      className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"
+                    >
+                      <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                          {cat.label}
+                        </span>
+                        <Link
+                          to={`/explore?category=${cat.value}`}
+                          onClick={() => setOpenCategory(null)}
+                          className="text-xs font-semibold text-violet-700 hover:text-violet-800"
+                        >
+                          View all →
+                        </Link>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                        {items.length === 0 ? (
+                          <div className="px-4 py-4 text-xs text-slate-500">
+                            No upcoming {cat.label.toLowerCase()} scheduled right now.
+                          </div>
+                        ) : (
+                          items.map((evt) => (
+                            <button
+                              key={evt.id}
+                              type="button"
+                              onClick={() => {
+                                setOpenCategory(null);
+                                void navigate(`/explore?category=${cat.value}&eventId=${evt.id}`);
+                              }}
+                              className="w-full text-left px-4 py-2.5 hover:bg-violet-50/50 transition-colors cursor-pointer"
+                            >
+                              <p className="text-xs font-bold text-slate-900 truncate">{evt.name}</p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {evt.venue} · {formatLocalDateTime(evt.dateTime)}
+                              </p>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Highlighted Explore Events CTA right before Notification Bell */}
+            <Link
+              to="/explore"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:from-violet-500 hover:to-indigo-500 transition-all"
+            >
+              Explore Events
+            </Link>
+
             {/* Notification Bell Dropdown */}
             {user && (
               <div className="relative" ref={notifMenuRef}>
@@ -246,10 +362,14 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                   }}
                   className="flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50/70 pl-1.5 pr-3 py-1 hover:bg-violet-100/80 transition-colors cursor-pointer"
                 >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-xs font-bold text-white">
-                    {getInitials(user.name)}
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 text-xs font-bold text-white overflow-hidden">
+                    {user.avatarUrl ? (
+                      <img src={user.avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+                    ) : (
+                      getInitials(displayName)
+                    )}
                   </span>
-                  <span className="text-sm font-semibold text-slate-800">{user.name}</span>
+                  <span className="text-sm font-semibold text-slate-800">{displayName}</span>
                   {user.role === 'admin' && (
                     <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
                       Admin
@@ -270,7 +390,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                     className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg z-40"
                   >
                     <div className="px-3 py-2 border-b border-slate-100 mb-1">
-                      <p className="text-xs font-bold text-slate-900 truncate">{user.name}</p>
+                      <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
                       <p className="text-xs text-slate-500 truncate">{user.email}</p>
                     </div>
                     <Link
@@ -341,18 +461,25 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                   {!sidebarCollapsed && <span>My Bookings</span>}
                 </NavLink>
 
-                <NavLink to="/account" className={navLinkClass} title="My Account">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                  </svg>
-                  {!sidebarCollapsed && <span>My Account</span>}
-                </NavLink>
-
                 <NavLink to="/faq" className={navLinkClass} title="FAQ">
                   <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
                   </svg>
                   {!sidebarCollapsed && <span>FAQ</span>}
+                </NavLink>
+
+                <NavLink to="/info/support" className={navLinkClass} title="Help & Support">
+                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Help &amp; Support</span>}
+                </NavLink>
+
+                <NavLink to="/account" className={navLinkClass} title="My Account">
+                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                  </svg>
+                  {!sidebarCollapsed && <span>My Account</span>}
                 </NavLink>
               </nav>
             </div>
@@ -378,7 +505,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
 
           <div className="pt-4 border-t border-slate-100">
             <Button
-              variant="secondary"
+              variant="danger"
               fullWidth
               onClick={handleLogout}
               className={sidebarCollapsed ? 'px-2' : ''}
@@ -419,14 +546,14 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                   <NavLink to="/bookings" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
                     My Bookings
                   </NavLink>
-                  <NavLink to="/account" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    My Account
-                  </NavLink>
                   <NavLink to="/faq" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
                     FAQ
                   </NavLink>
                   <NavLink to="/info/support" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    Support
+                    Help &amp; Support
+                  </NavLink>
+                  <NavLink to="/account" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                    My Account
                   </NavLink>
                   {user?.role === 'admin' && (
                     <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
@@ -438,10 +565,10 @@ export function PortalLayout({ children }: { children: ReactNode }) {
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{user?.name}</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{displayName}</p>
                   <p className="text-xs text-slate-500 truncate">{user?.email}</p>
                 </div>
-                <Button variant="secondary" onClick={handleLogout}>
+                <Button variant="danger" onClick={handleLogout}>
                   Sign out
                 </Button>
               </div>

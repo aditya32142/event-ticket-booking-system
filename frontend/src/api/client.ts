@@ -47,7 +47,7 @@ export function configureApiClient(handlers: {
 export async function apiRequest<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     skipAuthRedirect?: boolean;
   } = {},

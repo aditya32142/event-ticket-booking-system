@@ -93,7 +93,7 @@ export function createApp(deps: AppDependencies): Express {
     }),
   );
 
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '512kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ data: { status: 'ok' } });
@@ -153,7 +153,7 @@ export function createApp(deps: AppDependencies): Express {
       new BookingService(txRunner, clock, bookingQueryRepo, notificationService);
     const bookingController = new BookingController(bookingService);
 
-    app.use('/api/auth', createAuthRouter(authController));
+    app.use('/api/auth', createAuthRouter(authController, authenticate));
     app.use(
       '/api/events',
       createEventsRouter(authenticate, eventController, bookingController, followController),

@@ -6,6 +6,7 @@ import { listUpcomingEvents } from '../../api/eventsApi';
 import { listMyFollows } from '../../api/followsApi';
 import { Badge } from '../../components/Badge';
 import { formatLocalDateTime } from '../../lib/dates';
+import { getDisplayName } from '../../lib/displayName';
 import { getEventMedia } from '../../lib/eventMedia';
 import { formatInr, formatInrNumeric } from '../../lib/money';
 import { useNow } from '../../lib/useNow';
@@ -62,6 +63,7 @@ export function DashboardPage() {
     : null;
 
   const statsLoading = Boolean(user) && bookingsQuery.isLoading;
+  const displayName = getDisplayName(user);
   const followCount =
     (followsQuery.data?.eventIds.length ?? 0) + (followsQuery.data?.organizers.length ?? 0);
 
@@ -71,7 +73,7 @@ export function DashboardPage() {
       <section className="rounded-2xl border border-violet-200/80 bg-gradient-to-r from-white via-violet-50/45 to-indigo-50/75 p-6 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-5">
         <div className="space-y-1.5">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-            Welcome back{user?.name ? `, ${user.name}` : ''}!
+            Welcome back{user ? `, ${displayName}` : ''}!
           </h1>
           <p className="text-sm text-slate-600">
             Track your active passes, upcoming schedule, and explore live events across every city.

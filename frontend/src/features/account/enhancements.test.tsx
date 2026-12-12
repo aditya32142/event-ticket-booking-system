@@ -46,7 +46,13 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
       'href',
       '/explore',
     );
-    expect(within(sidebar).getByRole('link', { name: /^faq$/i })).toHaveAttribute('href', '/faq');
+    expect(within(sidebar).getByRole('link', { name: /help & support/i })).toHaveAttribute(
+      'href',
+      '/info/support',
+    );
+    const navLinks = within(sidebar).getAllByRole('link');
+    expect(navLinks[navLinks.length - 1]).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('button', { name: /logout/i })).toHaveClass('bg-rose-600');
 
     const footer = screen.getByRole('contentinfo');
     expect(
@@ -334,5 +340,47 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
     expect(receivedIntents).toEqual(['signup', 'login']);
 
     delete window.google;
+  });
+
+  it('opens navbar category event dropdown to jump directly to a specific event, and saves optional username on /account', async () => {
+    signInCustomer();
+    const user = userEvent.setup();
+
+    server.use(
+      http.get(`${API_BASE_URL}/events`, () =>
+        HttpResponse.json({ data: [eventOpen, eventSoldOut] }),
+      ),
+      http.patch(`${API_BASE_URL}/auth/profile`, async ({ request }) => {
+        const body = (await request.json()) as { username?: string | null };
+        return HttpResponse.json({
+          data: {
+            user: { ...userAsha, username: body.username ?? null, avatarUrl: null },
+          },
+        });
+      }),
+    );
+
+    renderWithProviders(<AppRoutes />, { initialEntries: ['/account'] });
+
+    // Navbar category dropdown lists events and navigates straight to that specific event
+    await user.click(screen.getByRole('button', { name: /concerts/i }));
+    await user.click(await screen.findByRole('button', { name: new RegExp(eventOpen.name, 'i') }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    // Navigate back to My Account and save optional username
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: /main navigation/i })).getByRole('link', {
+        name: /my account/i,
+      }),
+    );
+
+    await user.type(await screen.findByLabelText(/username \(optional\)/i), 'asha_rock');
+    await user.click(screen.getByRole('button', { name: /save profile/i }));
+
+    expect(await screen.findByText(/profile settings saved/i)).toBeInTheDocument();
+    expect(screen.getAllByText('asha_rock').length).toBeGreaterThan(0);
+    // Full name remains preserved
+    expect(screen.getByText(`Full name: ${userAsha.name}`)).toBeInTheDocument();
   });
 });

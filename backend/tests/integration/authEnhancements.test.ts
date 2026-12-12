@@ -167,4 +167,52 @@ describe('Authentication Enhancements (Google OAuth, Forgot & Reset Password)', 
     });
     expect(newLogin.status).toBe(200);
   });
+
+  it('updates optional username and avatar via PATCH /api/auth/profile and enforces unique username', async () => {
+    const app = createApp({ env: baseEnv, prisma: db.prisma });
+    await request(app).post('/api/auth/register').send({
+      name: 'Asha Sharma',
+      email: 'asha@example.com',
+      password: 'Password123!',
+    });
+    await request(app).post('/api/auth/register').send({
+      name: 'Ben Rao',
+      email: 'ben@example.com',
+      password: 'Password123!',
+    });
+
+    const ashaLogin = await request(app).post('/api/auth/login').send({
+      email: 'asha@example.com',
+      password: 'Password123!',
+    });
+    const benLogin = await request(app).post('/api/auth/login').send({
+      email: 'ben@example.com',
+      password: 'Password123!',
+    });
+
+    const patchRes = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${ashaLogin.body.data.token}`)
+      .send({ username: 'asha_live', avatarUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.user).toMatchObject({
+      name: 'Asha Sharma',
+      email: 'asha@example.com',
+      username: 'asha_live',
+      avatarUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+
+    const dupRes = await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${benLogin.body.data.token}`)
+      .send({ username: 'asha_live' });
+    expect(dupRes.status).toBe(409);
+    expect(dupRes.body.error.code).toBe('USERNAME_TAKEN');
+
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${ashaLogin.body.data.token}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.user.username).toBe('asha_live');
+  });
 });

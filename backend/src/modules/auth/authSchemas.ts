@@ -61,8 +61,43 @@ export const resetPasswordSchema = z
   })
   .strict();
 
+const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,30}$/;
+const AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+export const updateProfileSchema = z
+  .object({
+    username: z
+      .union([
+        z.null(),
+        z
+          .string()
+          .trim()
+          .refine((v) => v === '' || USERNAME_RE.test(v), {
+            message: 'Username must be 3–30 characters (letters, numbers, _, ., -)',
+          }),
+      ])
+      .optional(),
+    avatarUrl: z
+      .union([
+        z.null(),
+        z
+          .string()
+          .trim()
+          .max(400_000, 'Avatar image is too large (max ~300 KB)')
+          .refine(
+            (v) => v === '' || AVATAR_DATA_URL_RE.test(v) || /^https:\/\/.+/i.test(v),
+            {
+              message: 'Avatar must be a PNG, JPEG, WebP, or GIF image',
+            },
+          ),
+      ])
+      .optional(),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

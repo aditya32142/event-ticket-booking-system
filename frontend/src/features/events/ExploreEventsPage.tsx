@@ -43,7 +43,7 @@ function hasActiveFilters(filters: EventSearchFilters): boolean {
 
 export function ExploreEventsPage() {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const now = useNow(30_000);
@@ -74,6 +74,15 @@ export function ExploreEventsPage() {
     queryKey: ['events', isFiltered ? filters : 'upcoming'],
     queryFn: () => (isFiltered ? searchEvents(filters) : listUpcomingEvents()),
   });
+
+  const targetEventId = searchParams.get('eventId');
+  useEffect(() => {
+    if (!targetEventId || !query.data) return;
+    const matched = query.data.find((evt) => evt.id === targetEventId);
+    if (matched) {
+      setSelectedDetailsEvent(matched);
+    }
+  }, [targetEventId, query.data]);
 
   const followsQuery = useQuery({
     queryKey: ['follows'],
@@ -272,7 +281,14 @@ export function ExploreEventsPage() {
           event={selectedDetailsEvent}
           open={selectedDetailsEvent !== null}
           onOpenChange={(open) => {
-            if (!open) setSelectedDetailsEvent(null);
+            if (!open) {
+              setSelectedDetailsEvent(null);
+              if (searchParams.has('eventId')) {
+                const next = new URLSearchParams(searchParams);
+                next.delete('eventId');
+                setSearchParams(next, { replace: true });
+              }
+            }
           }}
           onBook={setSelectedBookEvent}
           bookDisabled={detailsState !== 'available'}

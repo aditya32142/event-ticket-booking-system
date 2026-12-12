@@ -1,10 +1,12 @@
 import type { Request, Response } from 'express';
+import type { AuthenticatedUser } from '../../middleware/auth.js';
 import type {
   ForgotPasswordInput,
   GoogleLoginInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  UpdateProfileInput,
 } from './authSchemas.js';
 import type { AuthService } from './authService.js';
 
@@ -46,5 +48,18 @@ export class AuthController {
     const input = res.locals.body as ResetPasswordInput;
     const result = await this.authService.resetPassword(input.token, input.password);
     res.status(200).json({ data: result });
+  };
+
+  me = async (_req: Request, res: Response): Promise<void> => {
+    const user = res.locals.user as AuthenticatedUser;
+    const profile = await this.authService.getMe(user.id);
+    res.status(200).json({ data: { user: profile } });
+  };
+
+  updateProfile = async (_req: Request, res: Response): Promise<void> => {
+    const user = res.locals.user as AuthenticatedUser;
+    const input = res.locals.body as UpdateProfileInput;
+    const updated = await this.authService.updateProfile(user.id, input);
+    res.status(200).json({ data: { user: updated } });
   };
 }

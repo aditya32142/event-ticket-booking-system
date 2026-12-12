@@ -2,12 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Clock } from '../../domain/clock.js';
 import { systemClock } from '../../domain/clock.js';
-import { ConflictError, UnauthenticatedError, ValidationError } from '../../domain/errors.js';
+import { ConflictError, NotFoundError, UnauthenticatedError, ValidationError } from '../../domain/errors.js';
 import type { EmailService } from '../../services/emailService.js';
 import type { GoogleTokenVerifier } from '../../services/googleAuthService.js';
 import type { TokenService } from '../../services/tokenService.js';
 import { toUserDto, type UserDTO } from './authMappers.js';
-import type { LoginInput, RegisterInput } from './authSchemas.js';
+import type { LoginInput, RegisterInput, UpdateProfileInput } from './authSchemas.js';
 import type { UserRepository } from './userRepository.js';
 
 const BCRYPT_ROUNDS = 10;
@@ -178,5 +178,32 @@ export class AuthService {
     });
 
     return { message: 'Your password has been updated. You can now sign in.' };
+  }
+
+  async getMe(userId: string): Promise<UserDTO> {
+    if (!this.users.findById) {
+      throw new NotFoundError('USER_NOT_FOUND', 'Account not found');
+    }
+    const user = await this.users.findById(userId);
+    if (!user) {
+      throw new NotFoundError('USER_NOT_FOUND', 'Account not found');
+    }
+    return toUserDto(user);
+  }
+
+  async updateProfile(userId: string, input: UpdateProfileInput): Promise<UserDTO> {
+    if (!this.users.updateProfile) {
+      throw new NotFoundError('USER_NOT_FOUND', 'Profile updates are unavailable');
+    }
+    const normalized: { username?: string | null; avatarUrl?: string | null } = {};
+    if (input.username !== undefined) {
+      normalized.username = input.username && input.username.trim() ? input.username.trim() : null;
+    }
+    if (input.avatarUrl !== undefined) {
+      normalized.avatarUrl =
+        input.avatarUrl && input.avatarUrl.trim() ? input.avatarUrl.trim() : null;
+    }
+    const updated = await this.users.updateProfile(userId, normalized);
+    return toUserDto(updated);
   }
 }

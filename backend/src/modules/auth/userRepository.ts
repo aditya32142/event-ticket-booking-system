@@ -18,10 +18,15 @@ export interface PasswordResetTokenRecord {
 }
 
 export interface UserRepository {
+  findById?(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
   findByGoogleId(googleId: string): Promise<User | null>;
   createUser(data: CreateUserData): Promise<User>;
   linkGoogleId(userId: string, googleId: string): Promise<User>;
+  updateProfile?(
+    userId: string,
+    data: { username?: string | null; avatarUrl?: string | null },
+  ): Promise<User>;
   createPasswordResetToken(input: {
     userId: string;
     tokenHash: string;
@@ -41,6 +46,10 @@ export interface UserRepository {
  */
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findById(id: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { id } });
+  }
 
   async findByEmail(email: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { email } });
@@ -74,6 +83,26 @@ export class PrismaUserRepository implements UserRepository {
       where: { id: userId },
       data: { googleId },
     });
+  }
+
+  async updateProfile(
+    userId: string,
+    data: { username?: string | null; avatarUrl?: string | null },
+  ): Promise<User> {
+    try {
+      return await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          ...(data.username !== undefined ? { username: data.username } : {}),
+          ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+        },
+      });
+    } catch (err) {
+      if (getPrismaErrorCode(err) === 'P2002') {
+        throw new ConflictError('USERNAME_TAKEN', 'This username is already taken');
+      }
+      throw err;
+    }
   }
 
   async createPasswordResetToken(input: {

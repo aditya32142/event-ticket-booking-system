@@ -43,6 +43,8 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
         id: 'u-email-only',
         name: 'Email User',
         email: 'emailonly@example.com',
+        username: null,
+        avatarUrl: null,
         passwordHash: 'bcrypt-hash-here',
         googleId: null,
         role: 'USER',
@@ -51,6 +53,7 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
       },
     ];
     const repo: UserRepository = {
+      findById: (id) => Promise.resolve(usersStore.find((u) => u.id === id) ?? null),
       findByEmail: (email) => Promise.resolve(usersStore.find((u) => u.email === email) ?? null),
       findByGoogleId: (gid) => Promise.resolve(usersStore.find((u) => u.googleId === gid) ?? null),
       linkGoogleId: (uid, gid) => {
@@ -58,11 +61,19 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
         found.googleId = gid;
         return Promise.resolve(found);
       },
+      updateProfile: (uid, data) => {
+        const found = usersStore.find((u) => u.id === uid)!;
+        if (data.username !== undefined) found.username = data.username;
+        if (data.avatarUrl !== undefined) found.avatarUrl = data.avatarUrl;
+        return Promise.resolve(found);
+      },
       createUser: (data) => {
         const u: User = {
           id: `u-${usersStore.length + 1}`,
           name: data.name,
           email: data.email,
+          username: null,
+          avatarUrl: null,
           passwordHash: data.passwordHash ?? null,
           googleId: data.googleId ?? null,
           role: 'USER',
@@ -151,6 +162,8 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
       id: 'u-2',
       name: 'Ben',
       email: 'ben@example.com',
+      username: null,
+      avatarUrl: null,
       passwordHash: 'old-hash',
       googleId: null,
       role: 'USER',
@@ -322,5 +335,54 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
       name: 'Priya Nair',
       emailVerified: true,
     });
+  });
+
+  it('updates optional username and avatarUrl via getMe & updateProfile without changing name/email', async () => {
+    const user: User = {
+      id: 'u-prof',
+      name: 'Aditya Wattamwar',
+      email: 'aditya@example.com',
+      username: null,
+      avatarUrl: null,
+      passwordHash: 'hash',
+      googleId: null,
+      role: 'USER',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const repo: UserRepository = {
+      findById: (id) => Promise.resolve(id === user.id ? user : null),
+      findByEmail: () => Promise.resolve(null),
+      findByGoogleId: () => Promise.resolve(null),
+      linkGoogleId: () => Promise.resolve(user),
+      createUser: () => Promise.resolve(user),
+      updateProfile: (_uid, data) => {
+        if (data.username !== undefined) user.username = data.username;
+        if (data.avatarUrl !== undefined) user.avatarUrl = data.avatarUrl;
+        return Promise.resolve(user);
+      },
+      createPasswordResetToken: () => Promise.resolve(),
+      findValidResetToken: () => Promise.resolve(null),
+      consumeResetTokenAndUpdatePassword: () => Promise.resolve(),
+    };
+
+    const service = new AuthService(
+      repo,
+      createTokenService('test-secret-32-chars-minimum-1234', '24h'),
+    );
+    const updated = await service.updateProfile('u-prof', {
+      username: '  aditya_live  ',
+      avatarUrl: 'data:image/png;base64,AAAA',
+    });
+    expect(updated).toMatchObject({
+      name: 'Aditya Wattamwar',
+      email: 'aditya@example.com',
+      username: 'aditya_live',
+      avatarUrl: 'data:image/png;base64,AAAA',
+    });
+
+    const fetched = await service.getMe('u-prof');
+    expect(fetched.username).toBe('aditya_live');
+    await expect(service.getMe('missing')).rejects.toMatchObject({ statusCode: 404 });
   });
 });
