@@ -26,9 +26,12 @@ export interface CreateEventPayload {
   dateTime: string;
   ticketPrice: number;
   seatsAvailable: number;
+  imageUrl?: string | null;
 }
 
-export type UpdateEventPayload = Omit<CreateEventPayload, 'seatsAvailable'>;
+export type UpdateEventPayload = Omit<CreateEventPayload, 'seatsAvailable'> & {
+  totalSeats?: number;
+};
 
 export function listUpcomingEvents(): Promise<EventDTO[]> {
   return apiRequest<EventDTO[]>('/events');

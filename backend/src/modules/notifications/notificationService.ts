@@ -47,4 +47,16 @@ export class NotificationService {
   async dispatch(items: CreateNotificationData[]): Promise<void> {
     await this.repo.createMany(items);
   }
+
+  async notifyAdmins(item: Omit<CreateNotificationData, 'userId'>): Promise<void> {
+    if (!this.repo.listAdminUserIds) return;
+    const adminIds = await this.repo.listAdminUserIds();
+    if (adminIds.length === 0) return;
+    await this.repo.createMany(
+      adminIds.map((userId) => ({
+        ...item,
+        userId,
+      })),
+    );
+  }
 }

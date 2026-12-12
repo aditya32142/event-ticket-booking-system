@@ -61,6 +61,23 @@ const seatsCountSchema = z
   .min(0, 'Seats available must be at least 0')
   .max(MAX_SEAT_SANITY_BOUND, `Seats available must not exceed ${MAX_SEAT_SANITY_BOUND}`);
 
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .max(500_000, 'Event image URL or upload data is too large')
+  .refine(
+    (val) =>
+      val.length === 0 ||
+      val.startsWith('https://') ||
+      val.startsWith('http://') ||
+      val.startsWith('/') ||
+      val.startsWith('data:image/'),
+    'Event image must be a valid HTTP(S) URL, relative path, or image upload',
+  )
+  .transform((val) => (val.length === 0 ? null : val))
+  .nullable()
+  .optional();
+
 export const createEventSchema = z
   .object({
     code: eventCodeSchema,
@@ -71,6 +88,7 @@ export const createEventSchema = z
     dateTime: eventDateTimeSchema,
     ticketPrice: ticketPriceSchema,
     seatsAvailable: seatsCountSchema,
+    imageUrl: imageUrlSchema,
   })
   .strict();
 
@@ -83,21 +101,31 @@ export const updateEventSchema = z
     category: eventCategorySchema,
     dateTime: eventDateTimeSchema,
     ticketPrice: ticketPriceSchema,
+    totalSeats: seatsCountSchema.optional(),
+    imageUrl: imageUrlSchema,
   })
   .passthrough()
   .superRefine((data, ctx) => {
     const keys = Object.keys(data);
     for (const key of keys) {
-      if (key === 'seatsAvailable' || key === 'totalSeats') {
+      if (key === 'seatsAvailable') {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [key],
-          message: `Cannot edit ${key} here; use the add-seats endpoint instead`,
+          message: `Cannot edit ${key} here; use totalSeats or the add-seats endpoint instead`,
         });
       } else if (
-        !['code', 'name', 'venue', 'organizerName', 'category', 'dateTime', 'ticketPrice'].includes(
-          key,
-        )
+        ![
+          'code',
+          'name',
+          'venue',
+          'organizerName',
+          'category',
+          'dateTime',
+          'ticketPrice',
+          'totalSeats',
+          'imageUrl',
+        ].includes(key)
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

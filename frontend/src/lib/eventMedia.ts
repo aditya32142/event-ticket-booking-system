@@ -146,7 +146,15 @@ export function getEventMedia(event: {
   code?: string;
   name?: string;
   category: EventCategory;
+  imageUrl?: string | null;
 }): EventMediaItem {
+  if (event.imageUrl) {
+    return {
+      src: event.imageUrl,
+      gradient: CATEGORY_GRADIENTS[event.category] ?? CATEGORY_GRADIENTS.concert,
+      alt: `${event.name ?? event.category} (${event.category})`,
+    };
+  }
   const pool = EVENT_IMAGE_POOL[event.category] ?? EVENT_IMAGE_POOL.concert;
   const seed = `${event.code ?? ''}:${event.id ?? ''}:${event.name ?? ''}`;
   const src = pool[stableIndex(seed, pool.length)] ?? pool[0]!;
@@ -162,12 +170,20 @@ export function getEventMedia(event: {
  * adjacent cards in the same category avoid displaying duplicate imagery.
  */
 export function assignUniqueEventMedia<
-  T extends { id: string; code?: string; name?: string; category: EventCategory },
+  T extends { id: string; code?: string; name?: string; category: EventCategory; imageUrl?: string | null },
 >(items: T[]): Map<string, EventMediaItem> {
   const result = new Map<string, EventMediaItem>();
   const usedCounts = new Map<EventCategory, number>();
 
   for (const item of items) {
+    if (item.imageUrl) {
+      result.set(item.id, {
+        src: item.imageUrl,
+        gradient: CATEGORY_GRADIENTS[item.category] ?? CATEGORY_GRADIENTS.concert,
+        alt: `${item.name ?? item.category} (${item.category})`,
+      });
+      continue;
+    }
     const pool = EVENT_IMAGE_POOL[item.category] ?? EVENT_IMAGE_POOL.concert;
     const count = usedCounts.get(item.category) ?? 0;
     const baseOffset = stableIndex(`${item.code ?? ''}:${item.id}`, pool.length);

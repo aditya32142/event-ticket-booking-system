@@ -319,8 +319,9 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                       )}
                       {notificationsQuery.isSuccess && notifications.length === 0 && (
                         <div className="p-6 text-center text-xs text-slate-500">
-                          No notifications yet. Booking confirmations, cancellations, and followed
-                          event updates appear here.
+                          {isAdmin
+                            ? 'No admin alerts yet. Event changes, seat layout updates, and customer booking activity appear here.'
+                            : 'No notifications yet. Booking confirmations, cancellations, and followed event updates appear here.'}
                         </div>
                       )}
                       {notifications.map((n) => (

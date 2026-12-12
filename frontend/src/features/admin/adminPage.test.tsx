@@ -121,7 +121,7 @@ describe('Admin Console (UI-18 to UI-21)', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByLabelText(/event code/i)).toHaveValue(eventOpen.code);
     expect(within(dialog).getByLabelText(/event name/i)).toHaveValue(eventOpen.name);
-    expect(within(dialog).getByText(/add seats/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/total seat capacity/i)).toHaveValue(eventOpen.totalSeats);
 
     const nameInput = within(dialog).getByLabelText(/event name/i);
     await user.clear(nameInput);
@@ -133,7 +133,7 @@ describe('Admin Console (UI-18 to UI-21)', () => {
     });
     expect(capturedBody).not.toBeNull();
     expect(capturedBody).not.toHaveProperty('seatsAvailable');
-    expect(capturedBody).not.toHaveProperty('totalSeats');
+    expect(capturedBody).toMatchObject({ totalSeats: eventOpen.totalSeats });
     expect(await within(screen.getByRole('table')).findByText('Indie Rock Night Deluxe')).toBeInTheDocument();
   });
 

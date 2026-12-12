@@ -54,6 +54,7 @@ export function toEventDto(
     seatsAvailable: event.seatsAvailable,
     totalSeats: event.totalSeats,
     hasAssignedSeating: event.hasAssignedSeating,
+    imageUrl: event.imageUrl ?? null,
     seatTiers,
   };
 }

@@ -41,12 +41,15 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
     event ? String(event.ticketPrice) : '',
   );
   const [seatsAvailable, setSeatsAvailable] = useState('');
+  const [totalSeats, setTotalSeats] = useState(event ? String(event.totalSeats) : '');
+  const [imageUrl, setImageUrl] = useState(event?.imageUrl ?? '');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: async () => {
       const trimmedOrg = organizerName.trim();
+      const trimmedImage = imageUrl.trim();
       const payload = {
         code: code.trim().toUpperCase(),
         name: name.trim(),
@@ -55,10 +58,17 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
         category,
         dateTime: new Date(dateTimeLocal).toISOString(),
         ticketPrice: Number(ticketPrice),
+        ...(trimmedImage ? { imageUrl: trimmedImage } : isEdit ? { imageUrl: null } : {}),
       };
 
       if (isEdit && event) {
-        return updateEvent(event.id, payload);
+        const parsedCapacity = Number(totalSeats);
+        return updateEvent(event.id, {
+          ...payload,
+          ...(!event.hasAssignedSeating && Number.isInteger(parsedCapacity)
+            ? { totalSeats: parsedCapacity }
+            : {}),
+        });
       }
       return createEvent({
         ...payload,
@@ -102,6 +112,13 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
       { code, name, venue, category, dateTimeLocal, ticketPrice, seatsAvailable },
       !isEdit,
     );
+    if (isEdit && event && !event.hasAssignedSeating) {
+      const bookedCount = event.totalSeats - event.seatsAvailable;
+      const cap = Number(totalSeats);
+      if (!Number.isInteger(cap) || cap < bookedCount) {
+        validationErrors.totalSeats = `Capacity must be a whole number of at least ${bookedCount} (already booked).`;
+      }
+    }
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -110,20 +127,72 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
     mutation.mutate();
   }
 
-  const previewMedia = getEventMedia({ code, name: name || 'Event preview', category });
+  function handleImageUpload(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 350_000) {
+      setFormError('Please select an event image under 350 KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setImageUrl(reader.result);
+        setFormError(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  const previewMedia = getEventMedia({
+    code,
+    name: name || 'Event preview',
+    category,
+    imageUrl: imageUrl.trim() || null,
+  });
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div className={`relative h-24 w-full overflow-hidden rounded-xl bg-gradient-to-br ${previewMedia.gradient}`}>
-        <img
-          src={previewMedia.src}
-          alt=""
-          className="h-full w-full object-cover opacity-85"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/35 to-transparent flex items-end p-3">
-          <span className="text-xs font-semibold text-white">
-            Listing Theme Preview · <span className="capitalize">{category}</span>
-          </span>
+      <div className="space-y-2">
+        <div className={`relative h-24 w-full overflow-hidden rounded-xl bg-gradient-to-br ${previewMedia.gradient}`}>
+          <img
+            src={previewMedia.src}
+            alt=""
+            className="h-full w-full object-cover opacity-85"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/35 to-transparent flex items-end p-3">
+            <span className="text-xs font-semibold text-white">
+              {imageUrl.trim() ? 'Custom Event Picture' : 'Listing Theme Preview'} ·{' '}
+              <span className="capitalize">{category}</span>
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
+          <Input
+            label="Event image URL (optional)"
+            placeholder="https://... or upload an image"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+          />
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              Upload
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={(e) => handleImageUpload(e.target.files?.[0])}
+              />
+            </label>
+            {imageUrl.trim() && (
+              <button
+                type="button"
+                onClick={() => setImageUrl('')}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer px-1"
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -198,14 +267,32 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
       </div>
 
       {isEdit && event ? (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
-          <p className="font-semibold">
-            Seats: {event.seatsAvailable} / {event.totalSeats}
-          </p>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Seat capacity is managed separately — use Add seats from the event row.
-          </p>
-        </div>
+        event.hasAssignedSeating ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+            <p className="font-semibold">
+              Seats: {event.seatsAvailable} / {event.totalSeats}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Assigned-seating capacity is configured in Manage seats.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <Input
+              label="Total seat capacity"
+              type="number"
+              min={event.totalSeats - event.seatsAvailable}
+              step="1"
+              value={totalSeats}
+              onChange={(e) => setTotalSeats(e.target.value)}
+              error={errors.totalSeats}
+            />
+            <p className="text-xs text-slate-500">
+              Already booked: {event.totalSeats - event.seatsAvailable} · Currently available:{' '}
+              {event.seatsAvailable}
+            </p>
+          </div>
+        )
       ) : (
         <Input
           label="Initial seats"

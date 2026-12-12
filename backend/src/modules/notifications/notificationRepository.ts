@@ -29,6 +29,7 @@ export interface NotificationRepository {
   markRead(id: string): Promise<Notification>;
   markAllRead(userId: string): Promise<void>;
   createMany(items: CreateNotificationData[]): Promise<void>;
+  listAdminUserIds?(): Promise<string[]>;
 }
 
 export function toNotificationDto(row: Notification): NotificationDTO {
@@ -94,5 +95,13 @@ export class PrismaNotificationRepository implements NotificationRepository {
         bookingId: item.bookingId ?? null,
       })),
     });
+  }
+
+  async listAdminUserIds(): Promise<string[]> {
+    const admins = await this.prisma.user.findMany({
+      where: { role: 'ADMIN' },
+      select: { id: true },
+    });
+    return admins.map((a) => a.id);
   }
 }

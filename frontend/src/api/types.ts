@@ -74,6 +74,7 @@ export interface EventDTO {
   seatsAvailable: number;
   totalSeats: number;
   hasAssignedSeating?: boolean;
+  imageUrl?: string | null;
   seatTiers?: SeatTierSummaryDTO[];
 }
 

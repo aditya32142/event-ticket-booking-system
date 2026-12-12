@@ -68,6 +68,7 @@ model Event {
   seatsAvailable     Int
   totalSeats         Int
   hasAssignedSeating Boolean             @default(false)
+  imageUrl           String?             @db.Text
   createdAt          DateTime            @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime            @updatedAt @db.Timestamptz(6)
   bookings           Booking[]

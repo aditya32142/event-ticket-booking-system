@@ -53,6 +53,7 @@ export interface EventDTO {
   seatsAvailable: number;
   totalSeats: number;
   hasAssignedSeating?: boolean;
+  imageUrl?: string | null;
   seatTiers?: SeatTierSummaryDTO[];
 }
 
@@ -114,9 +115,33 @@ export class EventService {
     );
   }
 
-  createEvent(input: CreateEventInput): Promise<EventDTO> {
+  private async notifyAdminsSafely(
+    title: string,
+    message: string,
+    eventId?: string,
+  ): Promise<void> {
+    if (!this.options.notifications?.notifyAdmins) return;
+    await this.options.notifications
+      .notifyAdmins({
+        type: 'EVENT_UPDATED',
+        title,
+        message,
+        eventId: eventId ?? null,
+      })
+      .catch(() => {
+        // Admin notification persistence must never break event operations.
+      });
+  }
+
+  async createEvent(input: CreateEventInput): Promise<EventDTO> {
     this.assertFutureEventDate(input.dateTime);
-    return this.repo.create(input);
+    const created = await this.repo.create(input);
+    await this.notifyAdminsSafely(
+      `Event created: ${created.name}`,
+      `${created.code} at ${created.venue} created with ${created.totalSeats} seats.`,
+      created.id,
+    );
+    return created;
   }
 
   listUpcoming(): Promise<EventDTO[]> {
@@ -130,25 +155,43 @@ export class EventService {
   async updateEvent(id: string, input: UpdateEventInput): Promise<EventDTO> {
     this.assertFutureEventDate(input.dateTime);
     const updated = await this.repo.update(id, input);
-    await this.notifySubscribers(
-      updated,
-      `Event updated: ${updated.name}`,
-      `${updated.name} at ${updated.venue} schedule/details were updated by the organizer.`,
-    );
+    await Promise.all([
+      this.notifySubscribers(
+        updated,
+        `Event updated: ${updated.name}`,
+        `${updated.name} at ${updated.venue} schedule/details were updated by the organizer.`,
+      ),
+      this.notifyAdminsSafely(
+        `Event updated: ${updated.name}`,
+        `${updated.code} details updated (${updated.seatsAvailable}/${updated.totalSeats} seats available).`,
+        updated.id,
+      ),
+    ]);
     return updated;
   }
 
-  deleteEvent(id: string): Promise<void> {
-    return this.repo.delete(id);
+  async deleteEvent(id: string): Promise<void> {
+    await this.repo.delete(id);
+    await this.notifyAdminsSafely(
+      'Event removed',
+      `Event ${id} was deleted from Eventix.`,
+    );
   }
 
   async addSeats(id: string, seats: number): Promise<EventDTO> {
     const updated = await this.repo.addSeats(id, seats);
-    await this.notifySubscribers(
-      updated,
-      `More seats added: ${updated.name}`,
-      `${seats} new seat${seats === 1 ? '' : 's'} added for ${updated.name} (${updated.seatsAvailable} now available).`,
-    );
+    await Promise.all([
+      this.notifySubscribers(
+        updated,
+        `More seats added: ${updated.name}`,
+        `${seats} new seat${seats === 1 ? '' : 's'} added for ${updated.name} (${updated.seatsAvailable} now available).`,
+      ),
+      this.notifyAdminsSafely(
+        `Capacity increased: ${updated.name}`,
+        `Added ${seats} seat(s) to ${updated.name} (${updated.seatsAvailable}/${updated.totalSeats} available).`,
+        updated.id,
+      ),
+    ]);
     return updated;
   }
 
@@ -167,21 +210,34 @@ export class EventService {
       throw new NotFoundError('EVENT_NOT_FOUND', 'Seat layout unavailable');
     }
     const payload = await this.repo.configureSeatLayout(eventId, input);
-    await this.notifySubscribers(
-      payload.event,
-      `Seat layout updated: ${payload.event.name}`,
-      `Assigned seating tiers are now open for ${payload.event.name} (${payload.event.seatsAvailable} seats available).`,
-    );
+    await Promise.all([
+      this.notifySubscribers(
+        payload.event,
+        `Seat layout updated: ${payload.event.name}`,
+        `Assigned seating tiers are now open for ${payload.event.name} (${payload.event.seatsAvailable} seats available).`,
+      ),
+      this.notifyAdminsSafely(
+        `Seat layout saved: ${payload.event.name}`,
+        `Configured ${payload.categories.length} tier(s) and ${payload.event.totalSeats} seats (${payload.event.seatsAvailable} available).`,
+        payload.event.id,
+      ),
+    ]);
     return payload;
   }
 
-  updateSeatsStatus(
+  async updateSeatsStatus(
     eventId: string,
     input: UpdateSeatsStatusInput,
   ): Promise<EventSeatsPayloadDTO> {
     if (!this.repo.updateSeatsStatus) {
       throw new NotFoundError('EVENT_NOT_FOUND', 'Seat layout unavailable');
     }
-    return this.repo.updateSeatsStatus(eventId, input);
+    const payload = await this.repo.updateSeatsStatus(eventId, input);
+    await this.notifyAdminsSafely(
+      `Seats ${input.status}: ${payload.event.name}`,
+      `${input.seatIds.length} seat(s) marked as ${input.status} (${payload.event.seatsAvailable}/${payload.event.totalSeats} available).`,
+      payload.event.id,
+    );
+    return payload;
   }
 }

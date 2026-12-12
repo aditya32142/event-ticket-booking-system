@@ -90,11 +90,12 @@ export function ManageSeatsDialog({
       }));
       return configureEventSeatLayout(event!.id, payload);
     },
-    onSuccess: () => {
-      showToast('Seat layout saved.');
+    onSuccess: (updatedPayload) => {
+      queryClient.setQueryData(['events', event!.id, 'seats'], updatedPayload);
       setFormError(null);
       void queryClient.invalidateQueries({ queryKey: ['events'] });
-      void seatsQuery.refetch();
+      showToast(`Successfully saved seat layout for ${event!.name}.`);
+      onClose();
     },
     onError: (err) => {
       setFormError(err instanceof ApiError ? err.message : 'Unable to save seat layout.');
@@ -104,12 +105,12 @@ export function ManageSeatsDialog({
   const statusMutation = useMutation({
     mutationFn: (status: 'available' | 'blocked') =>
       updateEventSeatsStatus(event!.id, selectedSeatIds, status),
-    onSuccess: (_data, status) => {
+    onSuccess: (updatedPayload, status) => {
+      queryClient.setQueryData(['events', event!.id, 'seats'], updatedPayload);
       showToast(`Updated ${selectedSeatIds.length} seat(s) to ${status}.`);
       setSelectedSeatIds([]);
       setFormError(null);
       void queryClient.invalidateQueries({ queryKey: ['events'] });
-      void seatsQuery.refetch();
     },
     onError: (err) => {
       setFormError(err instanceof ApiError ? err.message : 'Unable to update seat status.');
@@ -327,6 +328,21 @@ export function ManageSeatsDialog({
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-slate-300 bg-white inline-block" /> Available
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-amber-300 bg-amber-100 inline-block" /> Blocked
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-slate-200 bg-slate-200 inline-block" /> Booked
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-violet-600 bg-violet-600 inline-block" /> Selected
+              </span>
+            </div>
+
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
               {groupedRows.map(([rowLabel, rowSeats]) => (
                 <div key={rowLabel} className="flex flex-wrap items-center gap-1.5">
@@ -341,6 +357,8 @@ export function ManageSeatsDialog({
                       <button
                         key={s.id}
                         type="button"
+                        data-status={s.status}
+                        title={`${s.seatLabel} — ${s.status}`}
                         disabled={isBooked}
                         onClick={() =>
                           setSelectedSeatIds((prev) =>

@@ -43,6 +43,7 @@ export class PrismaEventRepository implements EventRepository {
           ticketPrice: input.ticketPrice.toFixed(2),
           seatsAvailable: input.seatsAvailable,
           totalSeats: input.seatsAvailable,
+          imageUrl: input.imageUrl ?? null,
         },
       });
       return toEventDto(created);
@@ -102,7 +103,7 @@ export class PrismaEventRepository implements EventRepository {
       conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
 
     const events = await this.prisma.$queryRaw<Event[]>`
-      SELECT "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "hasAssignedSeating", "createdAt", "updatedAt"
+      SELECT "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "hasAssignedSeating", "imageUrl", "createdAt", "updatedAt"
       FROM "events"
       ${whereClause}
       ORDER BY "dateTime" ASC
@@ -113,17 +114,49 @@ export class PrismaEventRepository implements EventRepository {
 
   async update(id: string, input: UpdateEventInput): Promise<EventDTO> {
     try {
-      const updated = await this.prisma.event.update({
-        where: { id },
-        data: {
-          code: input.code,
-          name: input.name,
-          venue: input.venue,
-          ...(input.organizerName !== undefined ? { organizerName: input.organizerName } : {}),
-          category: toCategoryEnum(input.category),
-          dateTime: input.dateTime,
-          ticketPrice: input.ticketPrice.toFixed(2),
-        },
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.event.findUnique({ where: { id } });
+        if (!existing) {
+          throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+        }
+
+        let capacityUpdate: { totalSeats: number; seatsAvailable: number } | undefined;
+        if (input.totalSeats !== undefined) {
+          if (existing.hasAssignedSeating && input.totalSeats !== existing.totalSeats) {
+            throw new ConflictError(
+              'ASSIGNED_SEATING_EVENT',
+              'Seat capacity for assigned-seating events is managed in Manage Seats',
+            );
+          }
+          if (!existing.hasAssignedSeating) {
+            const bookedCount = existing.totalSeats - existing.seatsAvailable;
+            if (input.totalSeats < bookedCount) {
+              throw new ConflictError(
+                'CAPACITY_BELOW_BOOKED',
+                `Seat capacity cannot be less than already booked seats (${bookedCount})`,
+              );
+            }
+            capacityUpdate = {
+              totalSeats: input.totalSeats,
+              seatsAvailable: input.totalSeats - bookedCount,
+            };
+          }
+        }
+
+        return tx.event.update({
+          where: { id },
+          data: {
+            code: input.code,
+            name: input.name,
+            venue: input.venue,
+            ...(input.organizerName !== undefined ? { organizerName: input.organizerName } : {}),
+            category: toCategoryEnum(input.category),
+            dateTime: input.dateTime,
+            ticketPrice: input.ticketPrice.toFixed(2),
+            ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+            ...(capacityUpdate ?? {}),
+          },
+        });
       });
       return toEventDto(updated);
     } catch (err) {
@@ -304,10 +337,17 @@ export class PrismaEventRepository implements EventRepository {
         );
       }
 
+      const existingBlocked = await tx.eventSeat.findMany({
+        where: { eventId, status: 'BLOCKED' },
+        select: { seatLabel: true },
+      });
+      const blockedLabels = new Set(existingBlocked.map((s) => s.seatLabel));
+
       await tx.eventSeat.deleteMany({ where: { eventId } });
       await tx.eventSeatCategory.deleteMany({ where: { eventId } });
 
       let totalSeats = 0;
+      let availableSeats = 0;
       let minPrice = Number.POSITIVE_INFINITY;
 
       for (let i = 0; i < input.categories.length; i += 1) {
@@ -329,21 +369,24 @@ export class PrismaEventRepository implements EventRepository {
           rowLabel: string;
           seatNumber: number;
           seatLabel: string;
-          status: 'AVAILABLE';
+          status: 'AVAILABLE' | 'BLOCKED';
         }> = [];
 
         for (const rawRow of cat.rows) {
           const rowLabel = rawRow.trim().toUpperCase();
           for (let num = 1; num <= cat.seatsPerRow; num += 1) {
+            const seatLabel = `${rowLabel}${num}`;
+            const status = blockedLabels.has(seatLabel) ? 'BLOCKED' : 'AVAILABLE';
             seatsToCreate.push({
               eventId,
               categoryId: createdCategory.id,
               rowLabel,
               seatNumber: num,
-              seatLabel: `${rowLabel}${num}`,
-              status: 'AVAILABLE',
+              seatLabel,
+              status,
             });
             totalSeats += 1;
+            if (status === 'AVAILABLE') availableSeats += 1;
           }
         }
 
@@ -356,7 +399,7 @@ export class PrismaEventRepository implements EventRepository {
         where: { id: eventId },
         data: {
           hasAssignedSeating: true,
-          seatsAvailable: totalSeats,
+          seatsAvailable: availableSeats,
           totalSeats,
           ticketPrice: Number.isFinite(minPrice) ? minPrice.toFixed(2) : event.ticketPrice,
         },

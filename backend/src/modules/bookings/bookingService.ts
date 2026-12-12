@@ -338,20 +338,29 @@ export class BookingService {
 
   private async dispatchBookingNotification(userId: string, result: BookingDTO): Promise<void> {
     if (!this.notifications) return;
-    await this.notifications
-      .dispatch([
-        {
-          userId,
-          type: 'BOOKING_CONFIRMED',
-          title: `Booking confirmed: ${result.event.name}`,
-          message: `Confirmed ${result.tickets} ticket${result.tickets === 1 ? '' : 's'} for ${result.event.name}. Pass code: ${result.ticketCode}.`,
-          eventId: result.eventId,
-          bookingId: result.id,
-        },
-      ])
-      .catch(() => {
-        // Notification persistence must never revert a committed ticket booking.
-      });
+    await Promise.all([
+      this.notifications
+        .dispatch([
+          {
+            userId,
+            type: 'BOOKING_CONFIRMED',
+            title: `Booking confirmed: ${result.event.name}`,
+            message: `Confirmed ${result.tickets} ticket${result.tickets === 1 ? '' : 's'} for ${result.event.name}. Pass code: ${result.ticketCode}.`,
+            eventId: result.eventId,
+            bookingId: result.id,
+          },
+        ])
+        .catch(() => {
+          // Notification persistence must never revert a committed ticket booking.
+        }),
+      this.notifications.notifyAdmins?.({
+        type: 'BOOKING_CONFIRMED',
+        title: `New booking: ${result.event.name}`,
+        message: `${result.tickets} ticket${result.tickets === 1 ? '' : 's'} booked (${result.ticketCode}).`,
+        eventId: result.eventId,
+        bookingId: result.id,
+      })?.catch(() => {}) ?? Promise.resolve(),
+    ]);
   }
 
   async cancel(userId: string, bookingId: string): Promise<BookingDTO> {
@@ -400,20 +409,29 @@ export class BookingService {
     });
 
     if (this.notifications) {
-      await this.notifications
-        .dispatch([
-          {
-            userId,
-            type: 'BOOKING_CANCELLED',
-            title: `Booking cancelled: ${cancelled.event.name}`,
-            message: `Cancelled ${cancelled.tickets} ticket${cancelled.tickets === 1 ? '' : 's'} for ${cancelled.event.name}. Seats have been returned.`,
-            eventId: cancelled.eventId,
-            bookingId: cancelled.id,
-          },
-        ])
-        .catch(() => {
-          // Notification persistence must never revert a committed cancellation.
-        });
+      await Promise.all([
+        this.notifications
+          .dispatch([
+            {
+              userId,
+              type: 'BOOKING_CANCELLED',
+              title: `Booking cancelled: ${cancelled.event.name}`,
+              message: `Cancelled ${cancelled.tickets} ticket${cancelled.tickets === 1 ? '' : 's'} for ${cancelled.event.name}. Seats have been returned.`,
+              eventId: cancelled.eventId,
+              bookingId: cancelled.id,
+            },
+          ])
+          .catch(() => {
+            // Notification persistence must never revert a committed cancellation.
+          }),
+        this.notifications.notifyAdmins?.({
+          type: 'BOOKING_CANCELLED',
+          title: `Booking cancelled: ${cancelled.event.name}`,
+          message: `${cancelled.tickets} ticket${cancelled.tickets === 1 ? '' : 's'} (${cancelled.ticketCode}) cancelled by customer.`,
+          eventId: cancelled.eventId,
+          bookingId: cancelled.id,
+        })?.catch(() => {}) ?? Promise.resolve(),
+      ]);
     }
 
     return cancelled;
