@@ -147,5 +147,60 @@ describe('Dynamic Category Management (/api/categories)', () => {
 
     const movedEvent = await prisma.event.findUnique({ where: { code: 'CMD-1' } });
     expect(movedEvent?.category).toBe('theatre');
+
+    // Error & edge-case coverage: duplicate slug, 404s, invalid reassignTo, unknown event category, upload-image
+    const dupSlug = await request(app)
+      .post('/api/categories')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Concert' });
+    expect(dupSlug.status).toBe(409);
+
+    const missingId = '00000000-0000-0000-0000-000000000099';
+    expect(
+      (
+        await request(app)
+          .put(`/api/categories/${missingId}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ name: 'Missing' })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .patch(`/api/categories/${missingId}/status`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ isActive: false })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .delete(`/api/categories/${missingId}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+      ).status,
+    ).toBe(404);
+
+    const unknownCatEvt = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        code: 'UNK-CAT1',
+        name: 'Unknown Cat Show',
+        venue: 'Hall',
+        category: 'nonexistent-slug',
+        dateTime: new Date(Date.now() + 86_400_000).toISOString(),
+        ticketPrice: 100,
+        seatsAvailable: 10,
+      });
+    expect(unknownCatEvt.status).toBe(400);
+
+    const uploadRes = await request(app)
+      .post('/api/events/upload-image')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        dataUrl:
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      });
+    expect(uploadRes.status).toBe(200);
   });
 });
