@@ -1,8 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Env } from '../../src/config/env.js';
 import type { User } from '../../src/generated/prisma/client.js';
 import { AuthService } from '../../src/modules/auth/authService.js';
 import type { UserRepository } from '../../src/modules/auth/userRepository.js';
+import { createEmailService } from '../../src/services/emailService.js';
+import { createGoogleTokenVerifier } from '../../src/services/googleAuthService.js';
 import { createTokenService } from '../../src/services/tokenService.js';
+
+const { mockSendMail, mockVerifyIdToken } = vi.hoisted(() => ({
+  mockSendMail: vi.fn().mockResolvedValue({ messageId: 'msg-1' }),
+  mockVerifyIdToken: vi.fn(),
+}));
+
+vi.mock('nodemailer', () => ({
+  default: {
+    createTransport: vi.fn(() => ({
+      sendMail: mockSendMail,
+    })),
+  },
+}));
+
+vi.mock('google-auth-library', () => ({
+  OAuth2Client: class MockOAuth2Client {
+    verifyIdToken = mockVerifyIdToken;
+  },
+}));
 
 function makeClock(iso: string) {
   let current = new Date(iso);
@@ -161,5 +183,101 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
     expect(user.passwordHash).not.toBe('old-hash');
 
     await expect(service.resetPassword(rawToken, 'Another123!')).rejects.toThrow(/invalid or has expired/i);
+  });
+
+  it('exercises EmailService configured SMTP delivery, test no-op, and production 503 failure', async () => {
+    const baseEnv: Env = {
+      DATABASE_URL: 'postgres://local/db',
+      JWT_SECRET: 'test-secret-32-chars-minimum-1234',
+      JWT_EXPIRES_IN: '24h',
+      CORS_ORIGIN: 'http://localhost:5173',
+      NODE_ENV: 'test',
+      PORT: 3000,
+      LOG_LEVEL: 'silent',
+      FRONTEND_URL: 'http://localhost:5173',
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+    };
+
+    const devEmail = createEmailService(baseEnv);
+    expect(devEmail.isConfigured()).toBe(false);
+    await expect(
+      devEmail.sendPasswordResetEmail({
+        to: 'asha@example.com',
+        name: 'Asha',
+        resetUrl: 'https://geteventix.vercel.app/reset-password?token=abc',
+      }),
+    ).resolves.toBeUndefined();
+
+    const prodEmail = createEmailService({ ...baseEnv, NODE_ENV: 'production' });
+    await expect(
+      prodEmail.sendPasswordResetEmail({
+        to: 'asha@example.com',
+        name: 'Asha',
+        resetUrl: 'https://geteventix.vercel.app/reset-password?token=abc',
+      }),
+    ).rejects.toMatchObject({ statusCode: 503, code: 'EMAIL_SERVICE_UNAVAILABLE' });
+
+    mockSendMail.mockClear();
+    const smtpEmail = createEmailService({
+      ...baseEnv,
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_USER: 'mailer@eventix.app',
+      SMTP_PASS: 'app-password',
+      EMAIL_FROM: 'no-reply@eventix.app',
+    });
+    expect(smtpEmail.isConfigured()).toBe(true);
+    await smtpEmail.sendPasswordResetEmail({
+      to: 'asha@example.com',
+      name: 'Asha',
+      resetUrl: 'https://geteventix.vercel.app/reset-password?token=xyz',
+    });
+    expect(mockSendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'asha@example.com',
+        subject: 'Reset your Eventix password',
+      }),
+    );
+  });
+
+  it('exercises GoogleTokenVerifier configured, invalid token, unverified email, and unconfigured paths', async () => {
+    const unconfigured = createGoogleTokenVerifier(undefined);
+    expect(unconfigured.isConfigured()).toBe(false);
+    await expect(unconfigured.verifyIdToken('tok')).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'GOOGLE_AUTH_NOT_CONFIGURED',
+    });
+
+    const verifier = createGoogleTokenVerifier('google-client-id-123');
+    expect(verifier.isConfigured()).toBe(true);
+
+    mockVerifyIdToken.mockRejectedValueOnce(new Error('bad sig'));
+    await expect(verifier.verifyIdToken('bad-token')).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'INVALID_GOOGLE_TOKEN',
+    });
+
+    mockVerifyIdToken.mockResolvedValueOnce({
+      getPayload: () => ({ sub: 'g-1', email: 'unverified@example.com', email_verified: false }),
+    });
+    await expect(verifier.verifyIdToken('unverified')).rejects.toMatchObject({
+      statusCode: 401,
+      code: 'INVALID_GOOGLE_TOKEN',
+    });
+
+    mockVerifyIdToken.mockResolvedValueOnce({
+      getPayload: () => ({
+        sub: 'g-sub-9',
+        email: '  Priya@Example.com ',
+        name: 'Priya Nair',
+        email_verified: true,
+      }),
+    });
+    await expect(verifier.verifyIdToken('valid-token')).resolves.toEqual({
+      googleId: 'g-sub-9',
+      email: 'priya@example.com',
+      name: 'Priya Nair',
+      emailVerified: true,
+    });
   });
 });
