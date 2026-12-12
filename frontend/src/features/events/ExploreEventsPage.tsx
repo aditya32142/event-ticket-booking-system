@@ -247,13 +247,14 @@ export function ExploreEventsPage() {
 
           {query.isSuccess && displayedEvents.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {displayedEvents.map((event) => {
+              {displayedEvents.map((event, idx) => {
                 const isFollowing = followedEventSet.has(event.id);
                 return (
                   <EventCard
                     key={event.id}
                     event={event}
                     now={now}
+                    priority={idx < 3}
                     mediaOverride={eventMediaMap.get(event.id)}
                     isFollowing={isFollowing}
                     followPending={eventFollowMutation.isPending}

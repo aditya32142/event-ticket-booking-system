@@ -47,9 +47,7 @@ export function EventImage({
           fetchPriority={priority ? 'high' : 'low'}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
-          className={`h-full w-full object-cover transition-opacity duration-300 ${
-            loaded ? 'opacity-100' : 'opacity-0'
-          } ${imgClassName}`}
+          className={`h-full w-full object-cover ${imgClassName}`}
         />
       ) : (
         <div

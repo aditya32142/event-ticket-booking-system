@@ -185,7 +185,7 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
 
     await user.click(await screen.findByRole('button', { name: /qr pass/i }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(bookingConfirmed.ticketCode!)).toBeInTheDocument();
+    expect(within(dialog).getAllByText(bookingConfirmed.ticketCode!).length).toBeGreaterThanOrEqual(1);
     await user.click(within(dialog).getByRole('button', { name: /^close$/i }));
 
     await user.click(screen.getByRole('button', { name: /download pdf/i }));

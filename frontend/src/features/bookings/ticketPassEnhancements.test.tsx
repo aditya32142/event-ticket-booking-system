@@ -76,6 +76,9 @@ describe('TicketPassModal & PublicPassPage enhancements (RED)', () => {
 
     const banner = screen.getByAltText(/midnight symphony & indie rock live banner/i) as HTMLImageElement;
     expect(banner.src).toContain('https://example.com/concert-banner.jpg');
+    expect(screen.getByText(/event information/i)).toBeInTheDocument();
+    expect(screen.getByText(/attendee & ticket details/i)).toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText(/C3/)).toBeInTheDocument();
     expect(screen.getByText(/C4/)).toBeInTheDocument();
     expect(screen.getByText(/Aditya Wattamwar/)).toBeInTheDocument();
@@ -134,7 +137,7 @@ describe('TicketPassModal & PublicPassPage enhancements (RED)', () => {
     );
 
     expect(await screen.findByText(/Midnight Symphony & Indie Rock Live/i)).toBeInTheDocument();
-    expect(screen.getByText('ETX-9B270A0037')).toBeInTheDocument();
+    expect(screen.getAllByText('ETX-9B270A0037').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/C3/)).toBeInTheDocument();
   });
 });

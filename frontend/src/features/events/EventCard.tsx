@@ -23,6 +23,7 @@ export function EventCard({
   onToggleFollow,
   onBook,
   onDetails,
+  priority = false,
 }: {
   event: EventDTO;
   now: Date;
@@ -32,6 +33,7 @@ export function EventCard({
   onToggleFollow?: (event: EventDTO) => void;
   onBook: (event: EventDTO) => void;
   onDetails?: (event: EventDTO) => void;
+  priority?: boolean;
 }) {
   const state = getBookability(event, now);
   const fewSeatsLeft = state === 'available' && event.seatsAvailable <= 5;
@@ -48,6 +50,7 @@ export function EventCard({
             src={media.src}
             alt={media.alt}
             gradient={media.gradient}
+            priority={priority}
             className="h-full w-full"
             imgClassName="transition-transform duration-300 group-hover:scale-105"
           />

@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '../../api/client';
 import { EventImage } from '../../components/EventImage';
 import { ServerWakeBanner } from '../../components/ServerWakeBanner';
+import { EventCard } from '../events/EventCard';
 import { HERO_SLIDES, getEventMedia } from '../../lib/eventMedia';
 import { server } from '../../test/server';
+import { MemoryRouter } from 'react-router-dom';
 
 describe('Image loading performance & Render cold-start UX (RED)', () => {
   it('uses optimized .webp assets across HERO_SLIDES and getEventMedia', () => {
@@ -85,5 +87,31 @@ describe('Image loading performance & Render cold-start UX (RED)', () => {
       apiRequest('/no-retry-post', { method: 'POST', body: { tickets: 1 } }),
     ).rejects.toThrow(/unable to connect\. please check your internet connection or try again\./i);
     expect(postSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('EventCard forwards priority prop to EventImage for above-the-fold cards', () => {
+    render(
+      <MemoryRouter>
+        <EventCard
+          event={{
+            id: 'e1',
+            code: 'PRIO-1',
+            name: 'Priority Concert',
+            venue: 'Arena',
+            category: 'concert',
+            dateTime: '2026-12-25T18:00:00.000Z',
+            ticketPrice: 999,
+            seatsAvailable: 10,
+            totalSeats: 20,
+          }}
+          now={new Date('2026-12-12T10:00:00.000Z')}
+          onBook={() => {}}
+          priority
+        />
+      </MemoryRouter>,
+    );
+    const img = screen.getByRole('img', { name: /priority concert/i });
+    expect(img.getAttribute('loading')).toBe('eager');
+    expect(img.getAttribute('fetchpriority')).toBe('high');
   });
 });

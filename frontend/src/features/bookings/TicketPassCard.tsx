@@ -54,14 +54,28 @@ export function TicketPassCard({
 
   const items = booking.items ?? [];
   const hasSeats = items.length > 0 || Boolean(booking.event.hasAssignedSeating);
-  const ticketTypeLabel = hasSeats
-    ? `Assigned Seating${items[0]?.categoryName ? ` · ${items[0].categoryName}` : ''}`
-    : 'General Admission';
-  const seatLabels = items.map((item) => `${item.seatLabel} (${item.categoryName})`).join(', ');
-  const attendeeSummary =
+  const ticketTypeLabel = hasSeats ? 'Assigned Seating' : 'General Admission';
+
+  const attendeeRows =
     items.length > 0
-      ? Array.from(new Set(items.map((item) => item.attendeeName))).join(', ')
-      : attendeeName ?? 'Eventix Guest';
+      ? items.map((item) => ({
+          id: item.id,
+          name: item.attendeeName,
+          seat: item.seatLabel,
+          category: item.categoryName,
+          type: 'Assigned Seating',
+          amount: formatInrNumeric(item.unitPrice),
+        }))
+      : [
+          {
+            id: booking.id,
+            name: attendeeName ?? 'Eventix Guest',
+            seat: 'General',
+            category: 'Standard',
+            type: ticketTypeLabel,
+            amount: formatInrNumeric(booking.totalPrice),
+          },
+        ];
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -82,10 +96,15 @@ export function TicketPassCard({
       </div>
 
       {/* Wide Event Banner */}
-      <div className={`relative h-36 sm:h-40 w-full overflow-hidden bg-gradient-to-br ${media.gradient}`}>
+      <div className={`relative h-36 sm:h-44 w-full overflow-hidden bg-gradient-to-br ${media.gradient}`}>
         <img
           src={media.src}
           alt={`${booking.event.name} banner`}
+          width={800}
+          height={450}
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
           className="h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent flex flex-col justify-end p-4 text-white">
@@ -98,62 +117,97 @@ export function TicketPassCard({
         </div>
       </div>
 
-      {/* Body: Event, Attendee, Seat Details & QR */}
-      <div className="p-5 grid grid-cols-1 sm:grid-cols-[1fr_176px] gap-5 items-center">
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-          <div>
-            <dt className="text-slate-500 font-medium">Event Date</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">
-              {formatLocalDateTime(booking.event.dateTime)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-slate-500 font-medium">Venue</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">{booking.event.venue}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500 font-medium">Attendee(s)</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">{attendeeSummary}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500 font-medium">Ticket Type</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">{ticketTypeLabel}</dd>
-          </div>
-          {seatLabels && (
-            <div className="sm:col-span-2">
-              <dt className="text-slate-500 font-medium">Selected Seat(s)</dt>
-              <dd className="font-bold text-violet-700 mt-0.5">{seatLabels}</dd>
-            </div>
-          )}
-          <div>
-            <dt className="text-slate-500 font-medium">Tickets</dt>
-            <dd className="font-semibold text-slate-900 mt-0.5">{booking.tickets}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500 font-medium">Amount Paid</dt>
-            <dd className="font-extrabold text-violet-700 mt-0.5">
-              {formatInrNumeric(booking.totalPrice)}
-            </dd>
-          </div>
-        </dl>
+      <div className="p-5 space-y-5">
+        {/* Section 1: Event Information + QR */}
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_168px] gap-5 items-start">
+          <section className="space-y-2.5">
+            <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-violet-700">
+              Event Information
+            </h4>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+              <div>
+                <dt className="text-slate-500 font-medium">Event Date</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5">
+                  {formatLocalDateTime(booking.event.dateTime)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500 font-medium">Venue</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5">{booking.event.venue}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500 font-medium">Organizer</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5">
+                  {booking.event.organizerName ?? 'Eventix Live'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500 font-medium">Ticket Code</dt>
+                <dd className="font-mono font-bold text-slate-900 mt-0.5">{ticketCode}</dd>
+              </div>
+            </dl>
+          </section>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center text-center">
-          {qrUrl ? (
-            <img
-              src={qrUrl}
-              alt={`QR pass ${ticketCode}`}
-              className="h-36 w-36 rounded-lg border border-slate-200 bg-white p-1.5"
-            />
-          ) : (
-            <div className="h-36 w-36 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-xs text-slate-500">
-              Generating QR...
-            </div>
-          )}
-          <p className="font-mono text-xs font-extrabold text-slate-900 mt-2">{ticketCode}</p>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-0.5">
-            {booking.checkedInAt ? 'Checked In' : 'Scan to verify pass'}
-          </p>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col items-center text-center">
+            {qrUrl ? (
+              <img
+                src={qrUrl}
+                alt={`QR pass ${ticketCode}`}
+                width={136}
+                height={136}
+                className="h-32 w-32 rounded-lg border border-slate-200 bg-white p-1"
+              />
+            ) : (
+              <div className="h-32 w-32 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-xs text-slate-500">
+                Generating QR...
+              </div>
+            )}
+            <p className="font-mono text-xs font-extrabold text-slate-900 mt-2">{ticketCode}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-0.5">
+              {booking.checkedInAt ? 'Checked In' : 'Scan to verify pass'}
+            </p>
+          </div>
         </div>
+
+        {/* Section 2: Attendee & Ticket Details Table */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-violet-700">
+              Attendee &amp; Ticket Details
+            </h4>
+            <span className="text-xs font-bold text-slate-700">
+              {booking.tickets} {booking.tickets === 1 ? 'Ticket' : 'Tickets'} · Total Paid:{' '}
+              <span className="text-violet-700">{formatInrNumeric(booking.totalPrice)}</span>
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th className="px-3.5 py-2.5 font-semibold">Attendee</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Seat</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Category</th>
+                  <th className="px-3.5 py-2.5 font-semibold">Ticket Type</th>
+                  <th className="px-3.5 py-2.5 font-semibold text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {attendeeRows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="px-3.5 py-2.5 font-semibold text-slate-900">{row.name}</td>
+                    <td className="px-3.5 py-2.5 font-bold text-violet-700">{row.seat}</td>
+                    <td className="px-3.5 py-2.5 text-slate-700">{row.category}</td>
+                    <td className="px-3.5 py-2.5 text-slate-600">{row.type}</td>
+                    <td className="px-3.5 py-2.5 font-semibold text-slate-900 text-right">
+                      {row.amount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
   );

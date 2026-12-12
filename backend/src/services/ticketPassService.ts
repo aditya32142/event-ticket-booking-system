@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 
@@ -56,35 +59,77 @@ export function extractTicketCode(rawInput: string): string {
   return trimmed.toUpperCase();
 }
 
-async function resolveEventBannerBuffer(imageUrl?: string | null): Promise<Buffer | null> {
-  if (!imageUrl) return null;
-  if (imageUrl.startsWith('data:image/')) {
-    const commaIdx = imageUrl.indexOf(',');
-    if (commaIdx === -1) return null;
-    try {
-      return Buffer.from(imageUrl.slice(commaIdx + 1), 'base64');
-    } catch {
-      return null;
-    }
-  }
-  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(imageUrl, { signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) return null;
-      const ab = await res.arrayBuffer();
-      return Buffer.from(ab);
-    } catch {
-      return null;
+function loadCategoryBannerFallback(category: string): Buffer | null {
+  const safeCat = ['concert', 'conference', 'sports', 'theatre'].includes(category.toLowerCase())
+    ? category.toLowerCase()
+    : 'concert';
+
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(process.cwd(), 'assets', 'banners', `${safeCat}.jpg`),
+    path.resolve(moduleDir, '../../assets/banners', `${safeCat}.jpg`),
+    path.resolve(moduleDir, '../../../assets/banners', `${safeCat}.jpg`),
+  ];
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      try {
+        return readFileSync(candidate);
+      } catch {
+        // Try next candidate
+      }
     }
   }
   return null;
 }
 
+function isSupportedPdfImageBuffer(buf: Buffer): boolean {
+  if (buf.length < 4) return false;
+  const isPng =
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  return isPng || isJpeg;
+}
+
+async function resolveEventBannerBuffer(
+  imageUrl?: string | null,
+  category = 'concert',
+): Promise<Buffer | null> {
+  if (imageUrl) {
+    if (imageUrl.startsWith('data:image/')) {
+      const commaIdx = imageUrl.indexOf(',');
+      if (commaIdx !== -1) {
+        try {
+          const decoded = Buffer.from(imageUrl.slice(commaIdx + 1), 'base64');
+          if (isSupportedPdfImageBuffer(decoded)) {
+            return decoded;
+          }
+        } catch {
+          // Fall through to category banner
+        }
+      }
+    } else if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(imageUrl, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (isSupportedPdfImageBuffer(buf)) {
+            return buf;
+          }
+        }
+      } catch {
+        // Fall through to category banner
+      }
+    }
+  }
+  return loadCategoryBannerFallback(category);
+}
+
 /**
- * Generates an Eventix PDF ticket pass with a wide event banner and scannable pass QR code.
+ * Generates an A4 Eventix PDF ticket pass with event banner, structured Event & Attendee tables, and QR code.
  */
 export async function generateBookingTicketPdf(input: TicketPdfInput): Promise<Buffer> {
   const qrPayload = input.passUrl ?? `https://geteventix.vercel.app/pass/${input.ticketCode}`;
@@ -95,144 +140,200 @@ export async function generateBookingTicketPdf(input: TicketPdfInput): Promise<B
       margin: 1,
       color: { dark: '#1e1b4b', light: '#ffffff' },
     }),
-    resolveEventBannerBuffer(input.event.imageUrl),
+    resolveEventBannerBuffer(input.event.imageUrl, input.event.category),
   ]);
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A5', layout: 'landscape', margin: 28 });
+    const doc = new PDFDocument({ size: 'A4', layout: 'portrait', margin: 32 });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // Purple Header Band
-    doc.rect(0, 0, doc.page.width, 58).fill('#4c1d95');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text('EVENTIX', 28, 15);
-    doc
-      .font('Helvetica')
-      .fontSize(9)
-      .fillColor('#ddd6fe')
-      .text('OFFICIAL EVENT PASS', 28, 37);
+    const pageW = doc.page.width;
+    const contentW = pageW - 64;
 
+    // 1. Purple Ticket Header
+    doc.rect(0, 0, pageW, 64).fill('#4c1d95');
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(20).text('EVENTIX', 32, 16);
+    doc.font('Helvetica').fontSize(9.5).fillColor('#ddd6fe').text('OFFICIAL EVENT PASS', 32, 40);
     doc
       .font('Helvetica-Bold')
-      .fontSize(10.5)
+      .fontSize(11)
       .fillColor('#ffffff')
-      .text(input.status.toUpperCase(), doc.page.width - 140, 23, {
-        width: 112,
-        align: 'right',
-      });
+      .text(input.status.toUpperCase(), pageW - 150, 26, { width: 118, align: 'right' });
 
-    // Wide Event Banner below header
-    const bannerX = 28;
-    const bannerY = 68;
-    const bannerW = doc.page.width - 56;
-    const bannerH = 74;
-
+    // 2. Wide Event Banner
+    const bannerY = 78;
+    const bannerH = 132;
     if (bannerBuffer) {
       doc.save();
-      doc.roundedRect(bannerX, bannerY, bannerW, bannerH, 8).clip();
+      doc.roundedRect(32, bannerY, contentW, bannerH, 10).clip();
       try {
-        doc.image(bannerBuffer, bannerX, bannerY, {
-          cover: [bannerW, bannerH],
+        doc.image(bannerBuffer, 32, bannerY, {
+          cover: [contentW, bannerH],
           align: 'center',
           valign: 'center',
         });
       } catch {
-        doc.rect(bannerX, bannerY, bannerW, bannerH).fill('#312e81');
+        doc.rect(32, bannerY, contentW, bannerH).fill('#312e81');
       }
-      doc.rect(bannerX, bannerY, bannerW, bannerH).fillOpacity(0.45).fill('#0f172a');
+      doc.rect(32, bannerY, contentW, bannerH).fillOpacity(0.48).fill('#0f172a');
       doc.restore();
       doc.fillOpacity(1);
     } else {
-      doc.roundedRect(bannerX, bannerY, bannerW, bannerH, 8).fill('#1e1b4b');
-      doc.roundedRect(bannerX, bannerY, bannerW, 6, 3).fill('#7c3aed');
+      doc.roundedRect(32, bannerY, contentW, bannerH, 10).fill('#1e1b4b');
     }
 
     doc
       .fillColor('#ddd6fe')
       .font('Helvetica-Bold')
-      .fontSize(8.5)
-      .text(`${input.event.category.toUpperCase()}  ·  ${input.event.code}`, bannerX + 14, bannerY + 14);
+      .fontSize(9)
+      .text(`${input.event.category.toUpperCase()}  ·  ${input.event.code}`, 46, bannerY + 74);
     doc
       .fillColor('#ffffff')
       .font('Helvetica-Bold')
-      .fontSize(15)
-      .text(input.event.name, bannerX + 14, bannerY + 29, {
-        width: bannerW - 28,
+      .fontSize(17)
+      .text(input.event.name, 46, bannerY + 90, { width: contentW - 28, ellipsis: true });
+
+    // 3. Section 1: Event Information + QR Code Card
+    const sec1Y = bannerY + bannerH + 20;
+    doc
+      .fillColor('#4c1d95')
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .text('EVENT INFORMATION', 32, sec1Y);
+
+    const infoBoxW = contentW - 172;
+    const infoBoxY = sec1Y + 14;
+    const infoRows: Array<[string, string]> = [
+      ['Event Name', input.event.name],
+      ['Category & Code', `${input.event.category.toUpperCase()} · ${input.event.code}`],
+      ['Date (UTC)', `${input.event.dateTime.toISOString().replace('T', ' ').slice(0, 16)} UTC`],
+      ['Venue', input.event.venue],
+      ['Organizer', input.event.organizerName],
+      ['Ticket Code', input.ticketCode],
+    ];
+
+    const rowH = 22;
+    doc.roundedRect(32, infoBoxY, infoBoxW, infoRows.length * rowH, 8).fillAndStroke('#f8fafc', '#e2e8f0');
+    infoRows.forEach(([label, val], idx) => {
+      const y = infoBoxY + idx * rowH;
+      if (idx > 0) {
+        doc.moveTo(32, y).lineTo(32 + infoBoxW, y).strokeColor('#e2e8f0').stroke();
+      }
+      doc.fillColor('#64748b').font('Helvetica-Bold').fontSize(8.5).text(label, 42, y + 6, { width: 92 });
+      doc.fillColor('#0f172a').font('Helvetica').fontSize(8.8).text(val, 138, y + 6, {
+        width: infoBoxW - 116,
         ellipsis: true,
       });
+    });
 
-    // Left Column: Event, Seat & Attendee Details
-    const contentTop = bannerY + bannerH + 14;
-    const leftW = 350;
-
-    doc.font('Helvetica').fontSize(9.5).fillColor('#334155');
-    doc.text(`Venue: ${input.event.venue}`, 28, contentTop, { width: leftW });
-    doc.text(
-      `Date (UTC): ${input.event.dateTime.toISOString().replace('T', ' ').slice(0, 16)} UTC  ·  Organizer: ${input.event.organizerName}`,
-      28,
-      contentTop + 15,
-      { width: leftW },
-    );
-
-    const items = input.items ?? [];
-    const seatLabels = items.map((i) => `${i.seatLabel} (${i.categoryName})`).join(', ');
-    const ticketTypeLabel =
-      items.length > 0 || input.event.hasAssignedSeating
-        ? `Assigned Seating${items[0]?.categoryName ? ` · ${items[0].categoryName}` : ''}`
-        : 'General Admission';
-
-    doc
-      .moveTo(28, contentTop + 36)
-      .lineTo(28 + leftW, contentTop + 36)
-      .strokeColor('#e2e8f0')
-      .stroke();
-
-    const attendeeNames =
-      items.length > 0
-        ? Array.from(new Set(items.map((i) => i.attendeeName))).join(', ')
-        : input.attendeeName;
-
-    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(9.5);
-    doc.text(`Attendee(s): ${attendeeNames}`, 28, contentTop + 45, { width: leftW });
-    doc.font('Helvetica').fillColor('#475569').fontSize(9);
-    doc.text(`Contact Email: ${input.attendeeEmail}`, 28, contentTop + 61, { width: leftW });
-    doc.text(`Ticket Type: ${ticketTypeLabel}`, 28, contentTop + 76, { width: leftW });
-    if (seatLabels) {
-      doc.fillColor('#4c1d95').font('Helvetica-Bold').fontSize(9);
-      doc.text(`Selected Seat(s): ${seatLabels}`, 28, contentTop + 91, { width: leftW });
-    }
-    const summaryY = seatLabels ? contentTop + 108 : contentTop + 94;
-    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(9.5);
-    doc.text(
-      `Tickets: ${input.tickets}   |   Amount Paid: INR ${input.totalPrice.toFixed(2)}`,
-      28,
-      summaryY,
-      { width: leftW },
-    );
-    doc.font('Helvetica').fillColor('#64748b').fontSize(8.5);
-    doc.text(`Ticket Code: ${input.ticketCode}`, 28, summaryY + 16, { width: leftW });
-
-    // Right Column: QR Code Card
-    const qrX = doc.page.width - 178;
-    const qrY = contentTop;
-    doc.roundedRect(qrX - 8, qrY - 6, 158, 174, 10).fillAndStroke('#f8fafc', '#cbd5e1');
-    doc.image(qrBuffer, qrX + 11, qrY + 2, { width: 120, height: 120 });
+    // QR Card on right
+    const qrX = 32 + infoBoxW + 16;
+    const qrCardW = 156;
+    doc.roundedRect(qrX, infoBoxY, qrCardW, 152, 8).fillAndStroke('#f8fafc', '#cbd5e1');
+    doc.image(qrBuffer, qrX + 23, infoBoxY + 10, { width: 110, height: 110 });
     doc
       .fillColor('#1e293b')
       .font('Helvetica-Bold')
-      .fontSize(9)
-      .text(input.ticketCode, qrX - 4, qrY + 128, { width: 150, align: 'center' });
+      .fontSize(8.5)
+      .text(input.ticketCode, qrX + 8, infoBoxY + 124, { width: qrCardW - 16, align: 'center' });
     doc
       .fillColor('#64748b')
       .font('Helvetica')
-      .fontSize(7.5)
+      .fontSize(7)
+      .text(input.checkedInAt ? 'CHECKED IN' : 'SCAN TO VERIFY PASS', qrX + 8, infoBoxY + 137, {
+        width: qrCardW - 16,
+        align: 'center',
+      });
+
+    // 4. Section 2: Attendee & Ticket Details Table
+    const sec2Y = infoBoxY + Math.max(infoRows.length * rowH, 152) + 22;
+    doc
+      .fillColor('#4c1d95')
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .text('ATTENDEE & TICKET DETAILS', 32, sec2Y);
+    doc
+      .fillColor('#334155')
+      .font('Helvetica-Bold')
+      .fontSize(9)
       .text(
-        input.checkedInAt ? 'CHECKED IN' : 'SCAN TO VIEW / VERIFY PASS',
-        qrX - 4,
-        qrY + 143,
-        { width: 150, align: 'center' },
+        `Tickets: ${input.tickets}  |  Total Paid: INR ${input.totalPrice.toFixed(2)}`,
+        32,
+        sec2Y,
+        { width: contentW, align: 'right' },
+      );
+
+    const items = input.items ?? [];
+    const tableRows =
+      items.length > 0
+        ? items.slice(0, 10).map((item) => ({
+            attendee: item.attendeeName,
+            seat: item.seatLabel,
+            category: item.categoryName,
+            type: 'Assigned Seating',
+            amount: `INR ${item.unitPrice.toFixed(2)}`,
+          }))
+        : [
+            {
+              attendee: input.attendeeName,
+              seat: 'General',
+              category: 'Standard',
+              type: input.event.hasAssignedSeating ? 'Assigned Seating' : 'General Admission',
+              amount: `INR ${input.totalPrice.toFixed(2)}`,
+            },
+          ];
+
+    const tableY = sec2Y + 16;
+    const tRowH = 24;
+    const totalTableH = (tableRows.length + 1) * tRowH;
+
+    doc.roundedRect(32, tableY, contentW, totalTableH, 8).fillAndStroke('#ffffff', '#cbd5e1');
+    // Table Header
+    doc.rect(32, tableY, contentW, tRowH).fill('#f1f5f9');
+    doc.fillColor('#334155').font('Helvetica-Bold').fontSize(8.5);
+    doc.text('ATTENDEE', 42, tableY + 7, { width: 150 });
+    doc.text('SEAT', 198, tableY + 7, { width: 62 });
+    doc.text('CATEGORY', 266, tableY + 7, { width: 88 });
+    doc.text('TICKET TYPE', 360, tableY + 7, { width: 100 });
+    doc.text('AMOUNT', 466, tableY + 7, { width: 86, align: 'right' });
+
+    tableRows.forEach((row, idx) => {
+      const y = tableY + (idx + 1) * tRowH;
+      doc.moveTo(32, y).lineTo(32 + contentW, y).strokeColor('#e2e8f0').stroke();
+      doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5).text(row.attendee, 42, y + 7, {
+        width: 150,
+        ellipsis: true,
+      });
+      doc.fillColor('#4c1d95').font('Helvetica-Bold').fontSize(8.5).text(row.seat, 198, y + 7, {
+        width: 62,
+      });
+      doc.fillColor('#334155').font('Helvetica').fontSize(8.5).text(row.category, 266, y + 7, {
+        width: 88,
+        ellipsis: true,
+      });
+      doc.fillColor('#475569').font('Helvetica').fontSize(8.5).text(row.type, 360, y + 7, {
+        width: 100,
+        ellipsis: true,
+      });
+      doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5).text(row.amount, 466, y + 7, {
+        width: 86,
+        align: 'right',
+      });
+    });
+
+    const footerY = tableY + totalTableH + 16;
+    doc
+      .fillColor('#64748b')
+      .font('Helvetica')
+      .fontSize(8)
+      .text(
+        `Contact Email: ${input.attendeeEmail}  ·  Present this pass or QR code at entry gate.`,
+        32,
+        footerY,
+        { width: contentW },
       );
 
     doc.end();
@@ -259,6 +360,7 @@ export async function generateBookingPdfBuffer(input: {
     organizerName?: string;
     category: string;
     dateTime: string | Date;
+    imageUrl?: string | null;
   };
 }): Promise<Buffer> {
   return generateBookingTicketPdf({
@@ -284,6 +386,7 @@ export async function generateBookingPdfBuffer(input: {
       category: input.event.category,
       dateTime:
         typeof input.event.dateTime === 'string' ? new Date(input.event.dateTime) : input.event.dateTime,
+      imageUrl: input.event.imageUrl ?? null,
     },
   });
 }
