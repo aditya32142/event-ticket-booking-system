@@ -174,20 +174,21 @@ export async function generateBookingTicketPdf(input: TicketPdfInput): Promise<B
 
     // 2. Wide Event Banner
     const bannerY = 78;
-    const bannerH = 132;
+    const bannerH = 156;
     if (bannerBuffer) {
       doc.save();
       doc.roundedRect(32, bannerY, contentW, bannerH, 10).clip();
+      doc.rect(32, bannerY, contentW, bannerH).fill('#0f172a');
       try {
         doc.image(bannerBuffer, 32, bannerY, {
-          cover: [contentW, bannerH],
+          fit: [contentW, bannerH],
           align: 'center',
           valign: 'center',
         });
       } catch {
         doc.rect(32, bannerY, contentW, bannerH).fill('#312e81');
       }
-      doc.rect(32, bannerY, contentW, bannerH).fillOpacity(0.48).fill('#0f172a');
+      doc.rect(32, bannerY + bannerH - 52, contentW, 52).fillOpacity(0.68).fill('#0f172a');
       doc.restore();
       doc.fillOpacity(1);
     } else {
@@ -198,12 +199,12 @@ export async function generateBookingTicketPdf(input: TicketPdfInput): Promise<B
       .fillColor('#ddd6fe')
       .font('Helvetica-Bold')
       .fontSize(9)
-      .text(`${input.event.category.toUpperCase()}  ·  ${input.event.code}`, 46, bannerY + 74);
+      .text(`${input.event.category.toUpperCase()}  ·  ${input.event.code}`, 46, bannerY + bannerH - 42);
     doc
       .fillColor('#ffffff')
       .font('Helvetica-Bold')
       .fontSize(17)
-      .text(input.event.name, 46, bannerY + 90, { width: contentW - 28, ellipsis: true });
+      .text(input.event.name, 46, bannerY + bannerH - 26, { width: contentW - 28, ellipsis: true });
 
     // 3. Section 1: Event Information + QR Code Card
     const sec1Y = bannerY + bannerH + 20;

@@ -96,7 +96,13 @@ export function TicketPassCard({
       </div>
 
       {/* Wide Event Banner */}
-      <div className={`relative h-36 sm:h-44 w-full overflow-hidden bg-gradient-to-br ${media.gradient}`}>
+      <div className={`relative h-44 sm:h-56 w-full overflow-hidden bg-slate-950`}>
+        <img
+          src={media.src}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl opacity-45"
+        />
         <img
           src={media.src}
           alt={`${booking.event.name} banner`}
@@ -110,9 +116,9 @@ export function TicketPassCard({
               e.currentTarget.src = media.fallbackSrc;
             }
           }}
-          className="h-full w-full object-cover"
+          className="relative h-full w-full object-contain"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent flex flex-col justify-end p-4 text-white">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/55 to-transparent flex flex-col justify-end px-4 pb-3.5 pt-8 text-white">
           <p className="text-[11px] font-bold uppercase tracking-wider text-violet-200">
             {booking.event.category} · {booking.event.code}
           </p>
