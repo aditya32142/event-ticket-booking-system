@@ -18,7 +18,7 @@ async function seedUserAndEvent(overrides?: { seatsAvailable?: number; totalSeat
 
   await pool.query(
     `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-     VALUES ($1, $2, 'Tech Conf', 'Main Hall', 'CONFERENCE', NOW() + interval '7 days', 100.00, $3, $4, NOW(), NOW())`,
+     VALUES ($1, $2, 'Tech Conf', 'Main Hall', 'conference', NOW() + interval '7 days', 100.00, $3, $4, NOW(), NOW())`,
     [eventId, `EV-${eventId.slice(0, 8).toUpperCase()}`, seats, total],
   );
 
@@ -72,14 +72,14 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
     const validId = randomUUID();
     await pool.query(
       `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-       VALUES ($1, 'FREE-0', 'Free Meetup', 'Hall A', 'CONFERENCE', NOW() + interval '1 day', 0.00, 0, 0, NOW(), NOW())`,
+       VALUES ($1, 'FREE-0', 'Free Meetup', 'Hall A', 'conference', NOW() + interval '1 day', 0.00, 0, 0, NOW(), NOW())`,
       [validId],
     );
 
     await expect(
       pool.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, 'NEG-SEAT', 'Bad', 'Hall', 'CONCERT', NOW() + interval '1 day', 10.00, -1, 10, NOW(), NOW())`,
+         VALUES ($1, 'NEG-SEAT', 'Bad', 'Hall', 'concert', NOW() + interval '1 day', 10.00, -1, 10, NOW(), NOW())`,
         [randomUUID()],
       ),
     ).rejects.toThrow();
@@ -87,7 +87,7 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
     await expect(
       pool.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, 'NEG-PRICE', 'Bad', 'Hall', 'CONCERT', NOW() + interval '1 day', -0.01, 5, 5, NOW(), NOW())`,
+         VALUES ($1, 'NEG-PRICE', 'Bad', 'Hall', 'concert', NOW() + interval '1 day', -0.01, 5, 5, NOW(), NOW())`,
         [randomUUID()],
       ),
     ).rejects.toThrow();
@@ -95,7 +95,7 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
     await expect(
       pool.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, 'BAD-TOT', 'Bad', 'Hall', 'CONCERT', NOW() + interval '1 day', 10.00, 10, 5, NOW(), NOW())`,
+         VALUES ($1, 'BAD-TOT', 'Bad', 'Hall', 'concert', NOW() + interval '1 day', 10.00, 10, 5, NOW(), NOW())`,
         [randomUUID()],
       ),
     ).rejects.toThrow();
@@ -160,14 +160,14 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
   it('DBC-03: enforces unique and normalized uppercase event code', async () => {
     await pool.query(
       `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-       VALUES ($1, 'EV-100', 'Show', 'Hall', 'CONCERT', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
+       VALUES ($1, 'EV-100', 'Show', 'Hall', 'concert', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
       [randomUUID()],
     );
 
     await expect(
       pool.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, 'EV-100', 'Dup', 'Hall', 'CONCERT', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
+         VALUES ($1, 'EV-100', 'Dup', 'Hall', 'concert', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
         [randomUUID()],
       ),
     ).rejects.toThrow();
@@ -175,7 +175,7 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
     await expect(
       pool.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, 'ev-100', 'Lower', 'Hall', 'CONCERT', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
+         VALUES ($1, 'ev-100', 'Lower', 'Hall', 'concert', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
         [randomUUID()],
       ),
     ).rejects.toThrow();
@@ -183,7 +183,7 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
     await expect(
       pool.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, ' EV-100', 'Space', 'Hall', 'CONCERT', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
+         VALUES ($1, ' EV-100', 'Space', 'Hall', 'concert', NOW() + interval '2 days', 50.00, 10, 10, NOW(), NOW())`,
         [randomUUID()],
       ),
     ).rejects.toThrow();
@@ -270,9 +270,9 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
 
       await client.query(
         `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-         VALUES ($1, 'DEC-1', 'Decimal', 'Hall', 'THEATRE', '2026-12-25T18:30:00+05:30', 19.99, 5, 5, NOW(), NOW()),
-                ($2, 'DEC-2', 'Small', 'Hall', 'THEATRE', '2026-12-25T18:30:00+05:30', 0.10, 5, 5, NOW(), NOW()),
-                ($3, 'DEC-3', 'Max', 'Hall', 'THEATRE', '2026-12-25T18:30:00+05:30', 99999999.99, 5, 5, NOW(), NOW())`,
+         VALUES ($1, 'DEC-1', 'Decimal', 'Hall', 'theatre', '2026-12-25T18:30:00+05:30', 19.99, 5, 5, NOW(), NOW()),
+                ($2, 'DEC-2', 'Small', 'Hall', 'theatre', '2026-12-25T18:30:00+05:30', 0.10, 5, 5, NOW(), NOW()),
+                ($3, 'DEC-3', 'Max', 'Hall', 'theatre', '2026-12-25T18:30:00+05:30', 99999999.99, 5, 5, NOW(), NOW())`,
         [randomUUID(), randomUUID(), randomUUID()],
       );
 
@@ -286,7 +286,7 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
       await expect(
         client.query(
           `INSERT INTO events (id, code, name, venue, category, "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt")
-           VALUES ($1, 'OVER-1', 'Overflow', 'Hall', 'THEATRE', NOW() + interval '1 day', 100000000.00, 5, 5, NOW(), NOW())`,
+           VALUES ($1, 'OVER-1', 'Overflow', 'Hall', 'theatre', NOW() + interval '1 day', 100000000.00, 5, 5, NOW(), NOW())`,
           [randomUUID()],
         ),
       ).rejects.toThrow();

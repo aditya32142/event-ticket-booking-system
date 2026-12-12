@@ -121,7 +121,7 @@ describe('Events Create & List API (EVT-01 to EVT-05, EVT-11 to EVT-13)', () => 
         code: 'E-PAST',
         name: 'Summer Jazz Live',
         venue: 'City Arena',
-        category: 'CONCERT',
+        category: 'concert',
         dateTime: new Date(futureIso(-1)),
         ticketPrice: '250.00',
         seatsAvailable: 10,

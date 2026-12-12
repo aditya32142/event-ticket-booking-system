@@ -123,7 +123,7 @@ describe('My Bookings API (MB-01 to MB-08)', () => {
         code: 'EV-PAST',
         name: 'Past Event',
         venue: 'Arena',
-        category: 'CONCERT',
+        category: 'concert',
         dateTime: new Date(daysFromNowIso(-1)),
         ticketPrice: '100.00',
         seatsAvailable: 10,

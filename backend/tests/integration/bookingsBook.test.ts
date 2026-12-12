@@ -207,7 +207,7 @@ describe('Book Tickets API (BK-01, BK-02, BK-04 to BK-10, BK-13 to BK-17)', () =
         code: 'E-PAST',
         name: 'Past Event',
         venue: 'Arena',
-        category: 'CONCERT',
+        category: 'concert',
         dateTime: new Date(daysFromNowIso(-1)),
         ticketPrice: '100.00',
         seatsAvailable: 10,
@@ -293,7 +293,7 @@ describe('Book Tickets API (BK-01, BK-02, BK-04 to BK-10, BK-13 to BK-17)', () =
                   code: string;
                   name: string;
                   venue: string;
-                  category: 'CONCERT' | 'CONFERENCE' | 'SPORTS' | 'THEATRE';
+                  category: 'concert' | 'conference' | 'sports' | 'theatre';
                   dateTime: Date;
                   ticketPrice: { toString(): string };
                   seatsAvailable: number;

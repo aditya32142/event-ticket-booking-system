@@ -228,7 +228,7 @@ describe('Events Search API (SRCH-01 to SRCH-15)', () => {
         code: 'E-PAST',
         name: 'Past Show',
         venue: 'V',
-        category: 'CONCERT',
+        category: 'concert',
         dateTime: new Date(pastTime),
         ticketPrice: '100.00',
         seatsAvailable: 10,
