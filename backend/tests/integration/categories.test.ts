@@ -85,6 +85,17 @@ describe('Dynamic Category Management (/api/categories)', () => {
       'comedy',
     );
 
+    // Update Comedy description/name
+    const updated = await request(app)
+      .put(`/api/categories/${comedyId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Comedy & Stand-up',
+        description: 'Stand-up comedy, live comedy shows and entertainment.',
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.name).toBe('Comedy & Stand-up');
+
     // Create an event in Comedy
     const evtRes = await request(app)
       .post('/api/events')

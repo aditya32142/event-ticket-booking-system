@@ -39,16 +39,20 @@ describe('Database constraints and migrations (DBC-01 to DBC-07)', () => {
     expect(versionRes.rows[0]?.version).toMatch(/PostgreSQL/i);
 
     const tablesRes = await pool.query<{ tablename: string }>(
-      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('users', 'events', 'bookings')`,
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('users', 'events', 'bookings', 'categories')`,
     );
-    expect(tablesRes.rows.map((r) => r.tablename).sort()).toEqual(['bookings', 'events', 'users']);
+    expect(tablesRes.rows.map((r) => r.tablename).sort()).toEqual([
+      'bookings',
+      'categories',
+      'events',
+      'users',
+    ]);
 
     const enumsRes = await pool.query<{ typname: string }>(
-      `SELECT typname FROM pg_type WHERE typname IN ('Role', 'EventCategory', 'BookingStatus')`,
+      `SELECT typname FROM pg_type WHERE typname IN ('Role', 'BookingStatus')`,
     );
     expect(enumsRes.rows.map((r) => r.typname).sort()).toEqual([
       'BookingStatus',
-      'EventCategory',
       'Role',
     ]);
 
