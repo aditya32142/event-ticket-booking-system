@@ -89,4 +89,29 @@ export const defaultHandlers = [
       data: { eventIds: [], organizers: [] },
     });
   }),
+
+  http.get(`${API_BASE_URL}/admin/overview`, () => {
+    return HttpResponse.json({
+      data: {
+        metrics: {
+          totalEvents: 2,
+          upcomingEvents: 2,
+          totalBookings: 1,
+          confirmedBookings: 1,
+          cancelledBookings: 0,
+          registeredCustomers: 1,
+          revenue: 39.98,
+        },
+        recentBookings: [],
+      },
+    });
+  }),
+
+  http.get(`${API_BASE_URL}/admin/bookings`, () => {
+    return HttpResponse.json({ data: [] });
+  }),
+
+  http.get(`${API_BASE_URL}/admin/customers`, () => {
+    return HttpResponse.json({ data: [] });
+  }),
 ];

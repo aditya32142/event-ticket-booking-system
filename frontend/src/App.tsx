@@ -1,6 +1,9 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { PortalLayout } from './components/PortalLayout';
 import { AccountPage } from './features/account/AccountPage';
+import { AdminBookingsPage } from './features/admin/AdminBookingsPage';
+import { AdminCustomersPage } from './features/admin/AdminCustomersPage';
+import { AdminDashboardPage } from './features/admin/AdminDashboardPage';
 import { AdminPage } from './features/admin/AdminPage';
 import { useAuth } from './features/auth/AuthContext';
 import { GuestOnlyRoute, RequireAdminRoute, RequireAuthRoute } from './features/auth/Guards';
@@ -25,7 +28,7 @@ function HomeRoute() {
   }
   return (
     <PortalLayout>
-      <DashboardPage />
+      {user.role === 'admin' ? <AdminDashboardPage /> : <DashboardPage />}
     </PortalLayout>
   );
 }
@@ -48,6 +51,8 @@ export function AppRoutes() {
         <Route path="/account" element={<AccountPage />} />
         <Route element={<RequireAdminRoute />}>
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+          <Route path="/admin/customers" element={<AdminCustomersPage />} />
         </Route>
       </Route>
       <Route

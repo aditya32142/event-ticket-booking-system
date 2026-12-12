@@ -461,47 +461,82 @@ export function AccountPage() {
               Quick Shortcuts
             </h3>
             <div className="grid grid-cols-1 gap-2.5">
-              <Link
-                to="/explore"
-                className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
-              >
-                <div>
-                  <p className="text-sm font-bold text-slate-900">Explore Events</p>
-                  <p className="text-xs text-slate-500">Browse live concerts, talks &amp; shows</p>
-                </div>
-                <span className="text-violet-600 font-bold">→</span>
-              </Link>
-              <Link
-                to="/bookings"
-                className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
-              >
-                <div>
-                  <p className="text-sm font-bold text-slate-900">My Bookings</p>
-                  <p className="text-xs text-slate-500">View QR passes, PDFs &amp; cancellations</p>
-                </div>
-                <span className="text-violet-600 font-bold">→</span>
-              </Link>
-              <Link
-                to="/faq"
-                className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
-              >
-                <div>
-                  <p className="text-sm font-bold text-slate-900">Help &amp; FAQ</p>
-                  <p className="text-xs text-slate-500">Answers on tickets, refunds &amp; access</p>
-                </div>
-                <span className="text-violet-600 font-bold">→</span>
-              </Link>
-              {user?.role === 'admin' && (
-                <Link
-                  to="/admin"
-                  className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 hover:bg-indigo-50 transition-colors"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-indigo-900">Admin Console</p>
-                    <p className="text-xs text-indigo-600">Manage events, seats &amp; QR check-in</p>
-                  </div>
-                  <span className="text-indigo-700 font-bold">→</span>
-                </Link>
+              {user?.role === 'admin' ? (
+                <>
+                  <Link
+                    to="/"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Admin Dashboard</p>
+                      <p className="text-xs text-slate-500">Overview of events, bookings &amp; revenue</p>
+                    </div>
+                    <span className="text-violet-600 font-bold">→</span>
+                  </Link>
+                  <Link
+                    to="/admin"
+                    className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 hover:bg-indigo-50 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-indigo-900">Admin Console</p>
+                      <p className="text-xs text-indigo-600">Manage events, seats &amp; QR check-in</p>
+                    </div>
+                    <span className="text-indigo-700 font-bold">→</span>
+                  </Link>
+                  <Link
+                    to="/admin/bookings"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Booking Management</p>
+                      <p className="text-xs text-slate-500">Inspect reservations &amp; seat passes</p>
+                    </div>
+                    <span className="text-violet-600 font-bold">→</span>
+                  </Link>
+                  <Link
+                    to="/admin/customers"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Customer Management</p>
+                      <p className="text-xs text-slate-500">View registered customer accounts</p>
+                    </div>
+                    <span className="text-violet-600 font-bold">→</span>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/explore"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Explore Events</p>
+                      <p className="text-xs text-slate-500">Browse live concerts, talks &amp; shows</p>
+                    </div>
+                    <span className="text-violet-600 font-bold">→</span>
+                  </Link>
+                  <Link
+                    to="/bookings"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">My Bookings</p>
+                      <p className="text-xs text-slate-500">View QR passes, PDFs &amp; cancellations</p>
+                    </div>
+                    <span className="text-violet-600 font-bold">→</span>
+                  </Link>
+                  <Link
+                    to="/faq"
+                    className="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 hover:border-violet-300 hover:bg-violet-50/40 transition-colors"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Help &amp; FAQ</p>
+                      <p className="text-xs text-slate-500">Answers on tickets, refunds &amp; access</p>
+                    </div>
+                    <span className="text-violet-600 font-bold">→</span>
+                  </Link>
+                </>
               )}
             </div>
           </section>

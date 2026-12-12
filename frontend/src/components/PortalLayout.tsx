@@ -120,6 +120,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
   const notifications = notificationsQuery.data?.notifications ?? [];
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
   const displayName = getDisplayName(user);
+  const isAdmin = user?.role === 'admin';
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors duration-150 ${
@@ -165,98 +166,102 @@ export function PortalLayout({ children }: { children: ReactNode }) {
             />
           </div>
 
-          <nav
-            ref={categoryMenuRef}
-            aria-label="Event categories navigation"
-            className="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600"
-          >
-            {NAV_CATEGORIES.map((cat) => {
-              const items = eventsByCategory[cat.value] ?? [];
-              const isOpen = openCategory === cat.value;
-              return (
-                <div key={cat.value} className="relative">
-                  <button
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={isOpen}
-                    onClick={() => {
-                      setNotifOpen(false);
-                      setAccountMenuOpen(false);
-                      setOpenCategory((prev) => (prev === cat.value ? null : cat.value));
-                    }}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      isOpen
-                        ? 'bg-violet-50 text-violet-700 font-semibold'
-                        : 'hover:bg-violet-50 hover:text-violet-700'
-                    }`}
-                  >
-                    <span>{cat.label}</span>
-                    <svg className="h-3.5 w-3.5 opacity-70" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                      <path
-                        fillRule="evenodd"
-                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </button>
-
-                  {isOpen && (
-                    <div
-                      role="menu"
-                      aria-label={`${cat.label} events`}
-                      className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"
+          {!isAdmin && (
+            <nav
+              ref={categoryMenuRef}
+              aria-label="Event categories navigation"
+              className="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600"
+            >
+              {NAV_CATEGORIES.map((cat) => {
+                const items = eventsByCategory[cat.value] ?? [];
+                const isOpen = openCategory === cat.value;
+                return (
+                  <div key={cat.value} className="relative">
+                    <button
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={isOpen}
+                      onClick={() => {
+                        setNotifOpen(false);
+                        setAccountMenuOpen(false);
+                        setOpenCategory((prev) => (prev === cat.value ? null : cat.value));
+                      }}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                        isOpen
+                          ? 'bg-violet-50 text-violet-700 font-semibold'
+                          : 'hover:bg-violet-50 hover:text-violet-700'
+                      }`}
                     >
-                      <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                          {cat.label}
-                        </span>
-                        <Link
-                          to={`/explore?category=${cat.value}`}
-                          onClick={() => setOpenCategory(null)}
-                          className="text-xs font-semibold text-violet-700 hover:text-violet-800"
-                        >
-                          View all →
-                        </Link>
+                      <span>{cat.label}</span>
+                      <svg className="h-3.5 w-3.5 opacity-70" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path
+                          fillRule="evenodd"
+                          d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                    </button>
+
+                    {isOpen && (
+                      <div
+                        role="menu"
+                        aria-label={`${cat.label} events`}
+                        className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl z-40 overflow-hidden"
+                      >
+                        <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                            {cat.label}
+                          </span>
+                          <Link
+                            to={`/explore?category=${cat.value}`}
+                            onClick={() => setOpenCategory(null)}
+                            className="text-xs font-semibold text-violet-700 hover:text-violet-800"
+                          >
+                            View all →
+                          </Link>
+                        </div>
+                        <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                          {items.length === 0 ? (
+                            <div className="px-4 py-4 text-xs text-slate-500">
+                              No upcoming {cat.label.toLowerCase()} scheduled right now.
+                            </div>
+                          ) : (
+                            items.map((evt) => (
+                              <button
+                                key={evt.id}
+                                type="button"
+                                onClick={() => {
+                                  setOpenCategory(null);
+                                  void navigate(`/explore?category=${cat.value}&eventId=${evt.id}`);
+                                }}
+                                className="w-full text-left px-4 py-2.5 hover:bg-violet-50/50 transition-colors cursor-pointer"
+                              >
+                                <p className="text-xs font-bold text-slate-900 truncate">{evt.name}</p>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {evt.venue} · {formatLocalDateTime(evt.dateTime)}
+                                </p>
+                              </button>
+                            ))
+                          )}
+                        </div>
                       </div>
-                      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
-                        {items.length === 0 ? (
-                          <div className="px-4 py-4 text-xs text-slate-500">
-                            No upcoming {cat.label.toLowerCase()} scheduled right now.
-                          </div>
-                        ) : (
-                          items.map((evt) => (
-                            <button
-                              key={evt.id}
-                              type="button"
-                              onClick={() => {
-                                setOpenCategory(null);
-                                void navigate(`/explore?category=${cat.value}&eventId=${evt.id}`);
-                              }}
-                              className="w-full text-left px-4 py-2.5 hover:bg-violet-50/50 transition-colors cursor-pointer"
-                            >
-                              <p className="text-xs font-bold text-slate-900 truncate">{evt.name}</p>
-                              <p className="text-[11px] text-slate-500 truncate">
-                                {evt.venue} · {formatLocalDateTime(evt.dateTime)}
-                              </p>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
+          )}
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Highlighted Explore Events CTA right before Notification Bell */}
-            <Link
-              to="/explore"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:from-violet-500 hover:to-indigo-500 transition-all"
-            >
-              Explore Events
-            </Link>
+            {/* Highlighted Explore Events CTA right before Notification Bell (customers only) */}
+            {!isAdmin && (
+              <Link
+                to="/explore"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:from-violet-500 hover:to-indigo-500 transition-all"
+              >
+                Explore Events
+              </Link>
+            )}
 
             {/* Notification Bell Dropdown */}
             {user && (
@@ -393,28 +398,54 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                       <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
                       <p className="text-xs text-slate-500 truncate">{user.email}</p>
                     </div>
-                    <Link
-                      to="/account"
-                      onClick={() => setAccountMenuOpen(false)}
-                      className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
-                    >
-                      My Account
-                    </Link>
-                    <Link
-                      to="/bookings"
-                      onClick={() => setAccountMenuOpen(false)}
-                      className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
-                    >
-                      My Bookings
-                    </Link>
-                    {user.role === 'admin' && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setAccountMenuOpen(false)}
-                        className="block rounded-xl px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
-                      >
-                        Admin Console
-                      </Link>
+                    {isAdmin ? (
+                      <>
+                        <Link
+                          to="/admin"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block rounded-xl px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+                        >
+                          Event Management
+                        </Link>
+                        <Link
+                          to="/admin/bookings"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                        >
+                          Booking Management
+                        </Link>
+                        <Link
+                          to="/admin/customers"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                        >
+                          Customer Management
+                        </Link>
+                        <Link
+                          to="/account"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                        >
+                          Profile
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <Link
+                          to="/account"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                        >
+                          My Account
+                        </Link>
+                        <Link
+                          to="/bookings"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-violet-50 hover:text-violet-700"
+                        >
+                          My Bookings
+                        </Link>
+                      </>
                     )}
                   </div>
                 )}
@@ -436,71 +467,92 @@ export function PortalLayout({ children }: { children: ReactNode }) {
             <div>
               {!sidebarCollapsed && (
                 <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Main
+                  {isAdmin ? 'Admin Portal' : 'Main'}
                 </p>
               )}
-              <nav aria-label="Main navigation" className="space-y-1">
-                <NavLink to="/" end className={navLinkClass} title="Dashboard">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Dashboard</span>}
-                </NavLink>
-
-                <NavLink to="/explore" className={navLinkClass} title="Explore Events">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Explore Events</span>}
-                </NavLink>
-
-                <NavLink to="/bookings" className={navLinkClass} title="My Bookings">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path d="M2 6a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 100 4v2a2 2 0 01-2 2H4a2 2 0 01-2-2v-2a2 2 0 100-4V6z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>My Bookings</span>}
-                </NavLink>
-
-                <NavLink to="/faq" className={navLinkClass} title="FAQ">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                  </svg>
-                  {!sidebarCollapsed && <span>FAQ</span>}
-                </NavLink>
-
-                <NavLink to="/info/support" className={navLinkClass} title="Help & Support">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Help &amp; Support</span>}
-                </NavLink>
-
-                <NavLink to="/account" className={navLinkClass} title="My Account">
-                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                  </svg>
-                  {!sidebarCollapsed && <span>My Account</span>}
-                </NavLink>
-              </nav>
-            </div>
-
-            {user?.role === 'admin' && (
-              <div>
-                {!sidebarCollapsed && (
-                  <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                    Management
-                  </p>
-                )}
-                <nav aria-label="Admin navigation" className="space-y-1">
-                  <NavLink to="/admin" className={navLinkClass} title="Admin Console">
+              {isAdmin ? (
+                <nav aria-label="Main navigation" className="space-y-1">
+                  <NavLink to="/" end className={navLinkClass} title="Admin Dashboard">
                     <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                      <path fillRule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clipRule="evenodd" />
+                      <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
                     </svg>
-                    {!sidebarCollapsed && <span>Admin Console</span>}
+                    {!sidebarCollapsed && <span>Admin Dashboard</span>}
+                  </NavLink>
+
+                  <NavLink to="/admin" end className={navLinkClass} title="Event Management">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Event Management</span>}
+                  </NavLink>
+
+                  <NavLink to="/admin/bookings" className={navLinkClass} title="Booking Management">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path d="M2 6a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 100 4v2a2 2 0 01-2 2H4a2 2 0 01-2-2v-2a2 2 0 100-4V6z" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Booking Management</span>}
+                  </NavLink>
+
+                  <NavLink to="/admin/customers" className={navLinkClass} title="Customer Management">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Customer Management</span>}
+                  </NavLink>
+
+                  <NavLink to="/account" className={navLinkClass} title="Profile">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Profile</span>}
                   </NavLink>
                 </nav>
-              </div>
-            )}
+              ) : (
+                <nav aria-label="Main navigation" className="space-y-1">
+                  <NavLink to="/" end className={navLinkClass} title="Dashboard">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Dashboard</span>}
+                  </NavLink>
+
+                  <NavLink to="/explore" className={navLinkClass} title="Explore Events">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Explore Events</span>}
+                  </NavLink>
+
+                  <NavLink to="/bookings" className={navLinkClass} title="My Bookings">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path d="M2 6a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 100 4v2a2 2 0 01-2 2H4a2 2 0 01-2-2v-2a2 2 0 100-4V6z" />
+                    </svg>
+                    {!sidebarCollapsed && <span>My Bookings</span>}
+                  </NavLink>
+
+                  <NavLink to="/faq" className={navLinkClass} title="FAQ">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+                    </svg>
+                    {!sidebarCollapsed && <span>FAQ</span>}
+                  </NavLink>
+
+                  <NavLink to="/info/support" className={navLinkClass} title="Help & Support">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Help &amp; Support</span>}
+                  </NavLink>
+
+                  <NavLink to="/account" className={navLinkClass} title="My Account">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                    </svg>
+                    {!sidebarCollapsed && <span>My Account</span>}
+                  </NavLink>
+                </nav>
+              )}
+            </div>
           </div>
 
           <div className="pt-4 border-t border-slate-100">
@@ -536,31 +588,46 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                   </button>
                 </div>
 
-                <nav className="space-y-1">
-                  <NavLink to="/" end className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    Dashboard
-                  </NavLink>
-                  <NavLink to="/explore" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    Explore Events
-                  </NavLink>
-                  <NavLink to="/bookings" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    My Bookings
-                  </NavLink>
-                  <NavLink to="/faq" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    FAQ
-                  </NavLink>
-                  <NavLink to="/info/support" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    Help &amp; Support
-                  </NavLink>
-                  <NavLink to="/account" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                    My Account
-                  </NavLink>
-                  {user?.role === 'admin' && (
-                    <NavLink to="/admin" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
-                      Admin Console
+                {isAdmin ? (
+                  <nav className="space-y-1">
+                    <NavLink to="/" end className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Admin Dashboard
                     </NavLink>
-                  )}
-                </nav>
+                    <NavLink to="/admin" end className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Event Management
+                    </NavLink>
+                    <NavLink to="/admin/bookings" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Booking Management
+                    </NavLink>
+                    <NavLink to="/admin/customers" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Customer Management
+                    </NavLink>
+                    <NavLink to="/account" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Profile
+                    </NavLink>
+                  </nav>
+                ) : (
+                  <nav className="space-y-1">
+                    <NavLink to="/" end className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Dashboard
+                    </NavLink>
+                    <NavLink to="/explore" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Explore Events
+                    </NavLink>
+                    <NavLink to="/bookings" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      My Bookings
+                    </NavLink>
+                    <NavLink to="/faq" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      FAQ
+                    </NavLink>
+                    <NavLink to="/info/support" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      Help &amp; Support
+                    </NavLink>
+                    <NavLink to="/account" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                      My Account
+                    </NavLink>
+                  </nav>
+                )}
               </div>
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
