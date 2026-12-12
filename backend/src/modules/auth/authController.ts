@@ -32,7 +32,7 @@ export class AuthController {
 
   google = async (_req: Request, res: Response): Promise<void> => {
     const input = res.locals.body as GoogleLoginInput;
-    const result = await this.authService.loginWithGoogle(input.credential);
+    const result = await this.authService.loginWithGoogle(input.credential, input.intent);
     res.status(200).json({ data: result });
   };
 

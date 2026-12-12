@@ -37,13 +37,13 @@ function makeClock(iso: string) {
 }
 
 describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', () => {
-  it('links Google account by verified email and signs in without passwordHash', async () => {
+  it('registers new Google users, blocks duplicate signup, allows Google login, and never auto-merges email accounts', async () => {
     const usersStore: User[] = [
       {
-        id: 'u-1',
-        name: 'Asha',
-        email: 'asha@example.com',
-        passwordHash: null,
+        id: 'u-email-only',
+        name: 'Email User',
+        email: 'emailonly@example.com',
+        passwordHash: 'bcrypt-hash-here',
         googleId: null,
         role: 'USER',
         createdAt: new Date(),
@@ -60,7 +60,7 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
       },
       createUser: (data) => {
         const u: User = {
-          id: 'u-new',
+          id: `u-${usersStore.length + 1}`,
           name: data.name,
           email: data.email,
           passwordHash: data.passwordHash ?? null,
@@ -78,14 +78,10 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
     };
 
     const tokens = createTokenService('test-secret-32-chars-minimum-1234', '24h');
+    const verifyIdToken = vi.fn();
     const googleVerifier = {
       isConfigured: () => true,
-      verifyIdToken: vi.fn().mockResolvedValue({
-        googleId: 'g-123',
-        email: 'asha@example.com',
-        name: 'Asha',
-        emailVerified: true,
-      }),
+      verifyIdToken,
     };
 
     const service = new AuthService(repo, tokens, {
@@ -93,13 +89,60 @@ describe('Auth Enhancements Unit Tests (Google OAuth & Forgot/Reset Password)', 
       clock: makeClock('2026-12-12T10:00:00.000Z'),
     });
 
-    const result = await service.loginWithGoogle('valid-google-jwt');
-    expect(result.user.email).toBe('asha@example.com');
-    expect(usersStore[0]?.googleId).toBe('g-123');
-    expect(tokens.verify(result.token).sub).toBe('u-1');
+    // 1. New Google user signs up via signup intent -> succeeds
+    verifyIdToken.mockResolvedValueOnce({
+      googleId: 'g-new-1',
+      email: 'newgoogle@example.com',
+      name: 'New Google User',
+      emailVerified: true,
+    });
+    const signedUp = await service.loginWithGoogle('tok-1', 'signup');
+    expect(signedUp.user.email).toBe('newgoogle@example.com');
+    expect(tokens.verify(signedUp.token).sub).toBe(signedUp.user.id);
 
+    // 2. Existing Google user clicks Continue with Google on Register (signup) -> 409 ACCOUNT_ALREADY_EXISTS
+    verifyIdToken.mockResolvedValueOnce({
+      googleId: 'g-new-1',
+      email: 'newgoogle@example.com',
+      name: 'New Google User',
+      emailVerified: true,
+    });
+    await expect(service.loginWithGoogle('tok-2', 'signup')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'ACCOUNT_ALREADY_EXISTS',
+      message: 'An account with this Google account already exists. Please log in instead.',
+    });
+
+    // 3. Existing Google user clicks Continue with Google on Login (login) -> succeeds normally
+    verifyIdToken.mockResolvedValueOnce({
+      googleId: 'g-new-1',
+      email: 'newgoogle@example.com',
+      name: 'New Google User',
+      emailVerified: true,
+    });
+    const loggedIn = await service.loginWithGoogle('tok-3', 'login');
+    expect(loggedIn.user.id).toBe(signedUp.user.id);
+
+    // 4. Existing email/password user is NEVER auto-merged on login or signup
+    verifyIdToken.mockResolvedValue({
+      googleId: 'g-spoof',
+      email: 'emailonly@example.com',
+      name: 'Email User',
+      emailVerified: true,
+    });
+    await expect(service.loginWithGoogle('tok-4', 'login')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'EMAIL_ACCOUNT_EXISTS',
+    });
+    await expect(service.loginWithGoogle('tok-5', 'signup')).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'ACCOUNT_ALREADY_EXISTS',
+    });
+    expect(usersStore[0]?.googleId).toBeNull();
+
+    // Google-only user still cannot sign in with password
     await expect(
-      service.login({ email: 'asha@example.com', password: 'Password123!' }),
+      service.login({ email: 'newgoogle@example.com', password: 'Password123!' }),
     ).rejects.toThrow(/invalid email or password/i);
   });
 

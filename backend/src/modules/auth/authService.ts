@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Clock } from '../../domain/clock.js';
 import { systemClock } from '../../domain/clock.js';
-import { UnauthenticatedError, ValidationError } from '../../domain/errors.js';
+import { ConflictError, UnauthenticatedError, ValidationError } from '../../domain/errors.js';
 import type { EmailService } from '../../services/emailService.js';
 import type { GoogleTokenVerifier } from '../../services/googleAuthService.js';
 import type { TokenService } from '../../services/tokenService.js';
@@ -77,7 +77,10 @@ export class AuthService {
     return { token, user: userDto };
   }
 
-  async loginWithGoogle(credential: string): Promise<AuthServiceResult> {
+  async loginWithGoogle(
+    credential: string,
+    intent: 'login' | 'signup' = 'login',
+  ): Promise<AuthServiceResult> {
     if (!this.options.googleVerifier) {
       throw new UnauthenticatedError(
         'GOOGLE_AUTH_NOT_CONFIGURED',
@@ -86,20 +89,35 @@ export class AuthService {
     }
 
     const identity = await this.options.googleVerifier.verifyIdToken(credential);
-    let user = await this.users.findByGoogleId(identity.googleId);
+    const existingByGoogleId = await this.users.findByGoogleId(identity.googleId);
+    const existingByEmail = existingByGoogleId
+      ? null
+      : await this.users.findByEmail(identity.email);
 
-    if (!user) {
-      const existingByEmail = await this.users.findByEmail(identity.email);
-      if (existingByEmail) {
-        user = await this.users.linkGoogleId(existingByEmail.id, identity.googleId);
-      } else {
-        user = await this.users.createUser({
-          name: identity.name,
-          email: identity.email,
-          passwordHash: null,
-          googleId: identity.googleId,
-        });
+    if (intent === 'signup') {
+      if (existingByGoogleId || existingByEmail) {
+        throw new ConflictError(
+          'ACCOUNT_ALREADY_EXISTS',
+          'An account with this Google account already exists. Please log in instead.',
+        );
       }
+    }
+
+    let user = existingByGoogleId;
+    if (!user) {
+      // Never auto-merge an existing email/password account onto a Google login by email alone.
+      if (existingByEmail) {
+        throw new ConflictError(
+          'EMAIL_ACCOUNT_EXISTS',
+          'An account with this email already exists. Please sign in with your email and password.',
+        );
+      }
+      user = await this.users.createUser({
+        name: identity.name,
+        email: identity.email,
+        passwordHash: null,
+        googleId: identity.googleId,
+      });
     }
 
     const userDto = toUserDto(user);

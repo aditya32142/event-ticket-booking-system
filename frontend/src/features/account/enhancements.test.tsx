@@ -263,4 +263,76 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
     await user.click(screen.getByRole('button', { name: /update password/i }));
     expect(await screen.findByText(/your password has been updated/i)).toBeInTheDocument();
   });
+
+  it('shows existing-account alert + Go to Login button on Google signup conflict, while Login signs in normally', async () => {
+    const user = userEvent.setup();
+    let gisCallback: ((res: { credential?: string }) => void) | null = null;
+    const receivedIntents: string[] = [];
+
+    window.google = {
+      accounts: {
+        id: {
+          initialize: ({ callback }) => {
+            gisCallback = callback;
+          },
+          renderButton: (parent) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = 'Google GIS Mock';
+            btn.onclick = () => gisCallback?.({ credential: 'mock-google-jwt' });
+            parent.appendChild(btn);
+          },
+        },
+      },
+    };
+
+    server.use(
+      http.get(`${API_BASE_URL}/auth/config`, () =>
+        HttpResponse.json({
+          data: { googleClientId: 'mock-client-id.apps.googleusercontent.com', emailResetEnabled: false },
+        }),
+      ),
+      http.post(`${API_BASE_URL}/auth/google`, async ({ request }) => {
+        const body = (await request.json()) as { credential: string; intent?: string };
+        receivedIntents.push(body.intent ?? 'login');
+        if (body.intent === 'signup') {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'ACCOUNT_ALREADY_EXISTS',
+                message: 'An account with this Google account already exists. Please log in instead.',
+              },
+            },
+            { status: 409 },
+          );
+        }
+        return HttpResponse.json({
+          data: {
+            token: makeFakeJwt({ sub: userAsha.id, role: 'user' }),
+            user: userAsha,
+          },
+        });
+      }),
+    );
+
+    renderWithProviders(<AppRoutes />, { initialEntries: ['/register'] });
+
+    await user.click(await screen.findByRole('button', { name: /google gis mock/i }));
+    expect(
+      await screen.findByText(
+        /an account with this google account already exists\. please log in instead\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem('eventix_session')).toBeNull();
+
+    // Clicking Go to Login navigates to /login, where Google Sign-In works normally
+    await user.click(screen.getByRole('button', { name: /go to login/i }));
+    expect(await screen.findByRole('heading', { name: /sign in to eventix/i })).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /google gis mock/i }));
+    expect(await screen.findByText(/welcome back, asha!/i)).toBeInTheDocument();
+    expect(receivedIntents).toEqual(['signup', 'login']);
+
+    delete window.google;
+  });
 });

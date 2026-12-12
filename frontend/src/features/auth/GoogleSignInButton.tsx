@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { getAuthProviderConfig, loginWithGoogle } from '../../api/authApi';
 import { ApiError } from '../../api/client';
+import { Button } from '../../components/Button';
 import { useAuth } from './AuthContext';
 
 interface GoogleCredentialResponse {
@@ -40,6 +41,7 @@ export function GoogleSignInButton({ mode = 'signin' }: { mode?: 'signin' | 'sig
   const buttonRef = useRef<HTMLDivElement | null>(null);
 
   const [error, setError] = useState<string | null>(null);
+  const [showLoginCta, setShowLoginCta] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const configQuery = useQuery({
@@ -62,20 +64,25 @@ export function GoogleSignInButton({ mode = 'signin' }: { mode?: 'signin' | 'sig
         return;
       }
       setError(null);
+      setShowLoginCta(false);
       setSubmitting(true);
       try {
-        const data = await loginWithGoogle(response.credential);
+        const intent = mode === 'signup' ? 'signup' : 'login';
+        const data = await loginWithGoogle(response.credential, intent);
         if (!cancelled) {
           setSession(data.token, data.user);
           void navigate('/');
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : 'Unable to complete Google sign-in right now.',
-          );
+          if (err instanceof ApiError) {
+            setError(err.message);
+            setShowLoginCta(
+              err.code === 'ACCOUNT_ALREADY_EXISTS' || err.code === 'EMAIL_ACCOUNT_EXISTS',
+            );
+          } else {
+            setError('Unable to complete Google sign-in right now.');
+          }
         }
       } finally {
         if (!cancelled) setSubmitting(false);
@@ -147,9 +154,19 @@ export function GoogleSignInButton({ mode = 'signin' }: { mode?: 'signin' | 'sig
       {error && (
         <div
           role="alert"
-          className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+          className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 space-y-2.5"
         >
-          {error}
+          <p>{error}</p>
+          {showLoginCta && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void navigate('/login')}
+              className="px-3 py-1.5 text-xs"
+            >
+              Go to Login
+            </Button>
+          )}
         </div>
       )}
 

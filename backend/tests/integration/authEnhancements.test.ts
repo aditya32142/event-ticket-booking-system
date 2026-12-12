@@ -52,7 +52,7 @@ describe('Authentication Enhancements (Google OAuth, Forgot & Reset Password)', 
 
     const first = await request(app)
       .post('/api/auth/google')
-      .send({ credential: 'valid-google-id-token' });
+      .send({ credential: 'valid-google-id-token', intent: 'signup' });
     expect(first.status).toBe(200);
     expect(first.body.data.token).toBeTypeOf('string');
     expect(first.body.data.user).toMatchObject({
@@ -61,10 +61,20 @@ describe('Authentication Enhancements (Google OAuth, Forgot & Reset Password)', 
       role: 'user',
     });
 
-    // Second login reuses same user row
+    // Re-attempting signup with same Google account returns 409 ACCOUNT_ALREADY_EXISTS
+    const dupSignup = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'valid-google-id-token', intent: 'signup' });
+    expect(dupSignup.status).toBe(409);
+    expect(dupSignup.body.error).toMatchObject({
+      code: 'ACCOUNT_ALREADY_EXISTS',
+      message: 'An account with this Google account already exists. Please log in instead.',
+    });
+
+    // Second login from Login page reuses same user row normally
     const second = await request(app)
       .post('/api/auth/google')
-      .send({ credential: 'valid-google-id-token' });
+      .send({ credential: 'valid-google-id-token', intent: 'login' });
     expect(second.status).toBe(200);
     expect(second.body.data.user.id).toBe(first.body.data.user.id);
     expect(await db.prisma.user.count()).toBe(1);

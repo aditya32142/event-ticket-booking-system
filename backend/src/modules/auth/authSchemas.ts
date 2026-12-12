@@ -41,6 +41,7 @@ export const googleLoginSchema = z
       .string({ required_error: 'Google credential is required' })
       .trim()
       .min(1, 'Google credential is required'),
+    intent: z.enum(['login', 'signup']).default('login'),
   })
   .strict();
 

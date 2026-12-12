@@ -28,10 +28,13 @@ export function loginUser(input: {
   });
 }
 
-export function loginWithGoogle(credential: string): Promise<{ token: string; user: UserDTO }> {
+export function loginWithGoogle(
+  credential: string,
+  intent: 'login' | 'signup' = 'login',
+): Promise<{ token: string; user: UserDTO }> {
   return apiRequest<{ token: string; user: UserDTO }>('/auth/google', {
     method: 'POST',
-    body: { credential },
+    body: { credential, intent },
     skipAuthRedirect: true,
   });
 }
