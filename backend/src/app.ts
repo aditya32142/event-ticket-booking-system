@@ -37,6 +37,7 @@ import { NotificationController } from './modules/notifications/notificationCont
 import { PrismaNotificationRepository } from './modules/notifications/notificationRepository.js';
 import { NotificationService } from './modules/notifications/notificationService.js';
 import { createNotificationsRouter } from './modules/notifications/notificationsRouter.js';
+import { CloudinaryService } from './services/cloudinaryService.js';
 import { createEmailService, type EmailService } from './services/emailService.js';
 import {
   createGoogleTokenVerifier,
@@ -147,12 +148,17 @@ export function createApp(deps: AppDependencies): Express {
     const adminService = new AdminService(adminRepo);
     const adminController = new AdminController(adminService, clock);
 
+    const cloudinaryService = new CloudinaryService({
+      cloudName: env.CLOUDINARY_CLOUD_NAME,
+      apiKey: env.CLOUDINARY_API_KEY,
+      apiSecret: env.CLOUDINARY_API_SECRET,
+    });
     const eventRepo = new PrismaEventRepository(deps.prisma);
     const eventService = new EventService(eventRepo, clock, {
       follows: followRepo,
       notifications: notificationService,
     });
-    const eventController = new EventController(eventService);
+    const eventController = new EventController(eventService, cloudinaryService);
 
     const txRunner = new PrismaTransactionRunner(deps.prisma);
     const bookingQueryRepo = new PrismaBookingQueryRepository(deps.prisma);

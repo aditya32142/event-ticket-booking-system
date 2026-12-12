@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import { authorize } from '../../middleware/auth.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import type { BookingController } from '../bookings/bookingController.js';
@@ -13,6 +13,7 @@ import {
   searchEventsQuerySchema,
   updateEventSchema,
   updateSeatsStatusSchema,
+  uploadEventImageSchema,
 } from './eventSchemas.js';
 
 /**
@@ -27,6 +28,13 @@ export function createEventsRouter(
   const router = Router();
   router.use(authenticate);
 
+  router.post(
+    '/upload-image',
+    express.json({ limit: '7mb' }),
+    authorize('admin'),
+    validateBody(uploadEventImageSchema),
+    controller.uploadImage,
+  );
   router.post('/', authorize('admin'), validateBody(createEventSchema), controller.create);
   router.get('/', controller.listUpcoming);
   router.get('/search', validateQuery(searchEventsQuerySchema), controller.search);

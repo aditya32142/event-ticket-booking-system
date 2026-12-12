@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { createEvent, updateEvent } from '../../api/eventsApi';
+import { createEvent, updateEvent, uploadEventImage } from '../../api/eventsApi';
 import type { EventCategory, EventDTO } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -43,6 +43,7 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
   const [seatsAvailable, setSeatsAvailable] = useState('');
   const [totalSeats, setTotalSeats] = useState(event ? String(event.totalSeats) : '');
   const [imageUrl, setImageUrl] = useState(event?.imageUrl ?? '');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -127,15 +128,37 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
 
   function handleImageUpload(file: File | undefined) {
     if (!file) return;
-    if (file.size > 350_000) {
-      setFormError('Please select an event image under 350 KB.');
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/avif'].includes(file.type)) {
+      setFormError('Please select a PNG, JPEG, WebP, or AVIF image.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError('Please select an event image under 5 MB.');
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-        setFormError(null);
+    reader.onload = async () => {
+      if (typeof reader.result !== 'string') return;
+      setUploadingImage(true);
+      setFormError(null);
+      try {
+        const uploaded = await uploadEventImage(reader.result, imageUrl.trim() || null);
+        if (uploaded.imageUrl) {
+          setImageUrl(uploaded.imageUrl);
+        }
+        if (uploaded.warning) {
+          showToast(uploaded.warning, 'error');
+        } else {
+          showToast('Event image uploaded.');
+        }
+      } catch (err) {
+        setFormError(
+          err instanceof ApiError
+            ? err.message
+            : 'Unable to upload image right now; existing image preserved.',
+        );
+      } finally {
+        setUploadingImage(false);
       }
     };
     reader.readAsDataURL(file);
@@ -173,10 +196,11 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
           />
           <div className="flex items-center gap-2">
             <label className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-              Upload
+              {uploadingImage ? 'Uploading...' : 'Upload'}
               <input
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/png,image/jpeg,image/webp,image/avif"
+                disabled={uploadingImage}
                 className="sr-only"
                 onChange={(e) => handleImageUpload(e.target.files?.[0])}
               />

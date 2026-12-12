@@ -24,6 +24,9 @@ const envSchema = z
     SMTP_USER: z.string().trim().min(1).optional(),
     SMTP_PASS: z.string().trim().min(1).optional(),
     EMAIL_FROM: z.string().trim().min(1).optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
   })
   .superRefine((data, ctx) => {
     // Production deployments must refuse to boot with a weak signing secret (Section 12.3).

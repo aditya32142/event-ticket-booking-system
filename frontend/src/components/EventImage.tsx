@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 export function EventImage({
   src,
+  fallbackSrc,
   alt,
   gradient,
   className = '',
@@ -11,6 +12,7 @@ export function EventImage({
   height = 450,
 }: {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   gradient: string;
   className?: string;
@@ -19,13 +21,24 @@ export function EventImage({
   width?: number;
   height?: number;
 }) {
+  const [activeSrc, setActiveSrc] = useState(src);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    setActiveSrc(src);
     setLoaded(false);
     setFailed(false);
   }, [src]);
+
+  function handleError() {
+    if (fallbackSrc && activeSrc !== fallbackSrc) {
+      setActiveSrc(fallbackSrc);
+      setLoaded(false);
+      return;
+    }
+    setFailed(true);
+  }
 
   return (
     <div className={`relative overflow-hidden bg-gradient-to-br ${gradient} ${className}`}>
@@ -38,7 +51,7 @@ export function EventImage({
       )}
       {!failed ? (
         <img
-          src={src}
+          src={activeSrc}
           alt={alt}
           width={width}
           height={height}
@@ -46,7 +59,7 @@ export function EventImage({
           decoding="async"
           fetchPriority={priority ? 'high' : 'low'}
           onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
+          onError={handleError}
           className={`h-full w-full object-cover ${imgClassName}`}
         />
       ) : (

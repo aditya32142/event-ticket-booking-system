@@ -91,6 +91,13 @@ function isSupportedPdfImageBuffer(buf: Buffer): boolean {
   return isPng || isJpeg;
 }
 
+function toPdfCompatibleUrl(url: string): string {
+  if (url.includes('res.cloudinary.com') && url.includes('/upload/')) {
+    return url.replace('/upload/', '/upload/f_jpg,q_auto,w_900,c_limit/');
+  }
+  return url;
+}
+
 async function resolveEventBannerBuffer(
   imageUrl?: string | null,
   category = 'concert',
@@ -112,7 +119,7 @@ async function resolveEventBannerBuffer(
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 3500);
-        const res = await fetch(imageUrl, { signal: controller.signal });
+        const res = await fetch(toPdfCompatibleUrl(imageUrl), { signal: controller.signal });
         clearTimeout(timer);
         if (res.ok) {
           const buf = Buffer.from(await res.arrayBuffer());

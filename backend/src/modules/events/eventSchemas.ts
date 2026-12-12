@@ -253,9 +253,17 @@ export const updateSeatsStatusSchema = z
   })
   .strict();
 
+export const uploadEventImageSchema = z
+  .object({
+    dataUrl: z.string().min(1, 'Image data is required'),
+    existingUrl: z.string().nullable().optional(),
+  })
+  .strict();
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
 export type ConfigureSeatLayoutInput = z.infer<typeof configureSeatLayoutSchema>;
 export type UpdateSeatsStatusInput = z.infer<typeof updateSeatsStatusSchema>;
+export type UploadEventImageInput = z.infer<typeof uploadEventImageSchema>;

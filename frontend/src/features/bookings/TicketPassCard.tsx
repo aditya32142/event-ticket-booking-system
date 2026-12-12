@@ -105,6 +105,11 @@ export function TicketPassCard({
           loading="eager"
           decoding="async"
           fetchPriority="high"
+          onError={(e) => {
+            if (media.fallbackSrc && e.currentTarget.src !== media.fallbackSrc) {
+              e.currentTarget.src = media.fallbackSrc;
+            }
+          }}
           className="h-full w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent flex flex-col justify-end p-4 text-white">

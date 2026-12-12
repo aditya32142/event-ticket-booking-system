@@ -58,6 +58,16 @@ export function updateEvent(id: string, payload: UpdateEventPayload): Promise<Ev
   return apiRequest<EventDTO>(`/events/${id}`, { method: 'PUT', body: payload });
 }
 
+export function uploadEventImage(
+  dataUrl: string,
+  existingUrl?: string | null,
+): Promise<{ imageUrl: string | null; publicId: string | null; fallback: boolean; warning?: string }> {
+  return apiRequest('/events/upload-image', {
+    method: 'POST',
+    body: { dataUrl, existingUrl: existingUrl ?? null },
+  });
+}
+
 export function deleteEvent(id: string): Promise<void> {
   return apiRequest<void>(`/events/${id}`, { method: 'DELETE' });
 }

@@ -48,6 +48,7 @@ export function EventCard({
         <div className="relative aspect-[16/9] w-full overflow-hidden">
           <EventImage
             src={media.src}
+            fallbackSrc={media.fallbackSrc}
             alt={media.alt}
             gradient={media.gradient}
             priority={priority}

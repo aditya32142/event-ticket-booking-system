@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { CloudinaryService } from '../../services/cloudinaryService.js';
 import type {
   AddSeatsInput,
   ConfigureSeatLayoutInput,
@@ -6,6 +7,7 @@ import type {
   SearchEventsQuery,
   UpdateEventInput,
   UpdateSeatsStatusInput,
+  UploadEventImageInput,
 } from './eventSchemas.js';
 import type { EventService } from './eventService.js';
 
@@ -13,7 +15,16 @@ import type { EventService } from './eventService.js';
  * HTTP controller for event endpoints.
  */
 export class EventController {
-  constructor(private readonly eventService: EventService) {}
+  constructor(
+    private readonly eventService: EventService,
+    private readonly cloudinaryService: CloudinaryService = new CloudinaryService(),
+  ) {}
+
+  uploadImage = async (_req: Request, res: Response): Promise<void> => {
+    const { dataUrl, existingUrl } = res.locals.body as UploadEventImageInput;
+    const result = await this.cloudinaryService.uploadEventImage(dataUrl, { existingUrl });
+    res.status(200).json({ data: result });
+  };
 
   create = async (_req: Request, res: Response): Promise<void> => {
     const input = res.locals.body as CreateEventInput;
