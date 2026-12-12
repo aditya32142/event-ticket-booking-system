@@ -11,6 +11,10 @@ import type { PrismaClient } from './generated/prisma/client.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createAuthenticateMiddleware } from './middleware/auth.js';
 import { AuthController } from './modules/auth/authController.js';
+import { AdminController } from './modules/admin/adminController.js';
+import { createAdminRouter } from './modules/admin/adminRouter.js';
+import { AdminService } from './modules/admin/adminService.js';
+import { PrismaAdminRepository } from './modules/admin/adminRepository.js';
 import { createAuthRouter } from './modules/auth/authRouter.js';
 import { AuthService } from './modules/auth/authService.js';
 import { PrismaUserRepository } from './modules/auth/userRepository.js';
@@ -139,6 +143,10 @@ export function createApp(deps: AppDependencies): Express {
     const followService = new FollowService(followRepo);
     const followController = new FollowController(followService);
 
+    const adminRepo = new PrismaAdminRepository(deps.prisma);
+    const adminService = new AdminService(adminRepo);
+    const adminController = new AdminController(adminService, clock);
+
     const eventRepo = new PrismaEventRepository(deps.prisma);
     const eventService = new EventService(eventRepo, clock, {
       follows: followRepo,
@@ -161,6 +169,7 @@ export function createApp(deps: AppDependencies): Express {
     app.use('/api/bookings', createBookingsRouter(authenticate, bookingController));
     app.use('/api/notifications', createNotificationsRouter(authenticate, notificationController));
     app.use('/api/follows', createFollowsRouter(authenticate, followController));
+    app.use('/api/admin', createAdminRouter(authenticate, adminController));
   }
 
   app.use(notFoundHandler);
