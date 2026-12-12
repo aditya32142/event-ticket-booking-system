@@ -1,10 +1,44 @@
 import type { Clock } from '../../domain/clock.js';
-import { ValidationError } from '../../domain/errors.js';
+import { NotFoundError, ValidationError } from '../../domain/errors.js';
 import type { FollowRepository } from '../follows/followRepository.js';
 import type { NotificationService } from '../notifications/notificationService.js';
-import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './eventSchemas.js';
+import type {
+  ConfigureSeatLayoutInput,
+  CreateEventInput,
+  SearchEventsQuery,
+  UpdateEventInput,
+  UpdateSeatsStatusInput,
+} from './eventSchemas.js';
 
 export type EventCategoryDto = 'concert' | 'conference' | 'sports' | 'theatre';
+export type SeatStatusDto = 'available' | 'booked' | 'blocked';
+
+export interface SeatTierSummaryDTO {
+  id: string;
+  name: string;
+  price: number;
+  color: string;
+  availableCount: number;
+  totalCount: number;
+}
+
+export interface EventSeatDTO {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  price: number;
+  color: string;
+  rowLabel: string;
+  seatNumber: number;
+  seatLabel: string;
+  status: SeatStatusDto;
+}
+
+export interface EventSeatsPayloadDTO {
+  event: EventDTO;
+  categories: SeatTierSummaryDTO[];
+  seats: EventSeatDTO[];
+}
 
 export interface EventDTO {
   id: string;
@@ -15,8 +49,11 @@ export interface EventDTO {
   category: EventCategoryDto;
   dateTime: string;
   ticketPrice: number;
+  startingPrice?: number;
   seatsAvailable: number;
   totalSeats: number;
+  hasAssignedSeating?: boolean;
+  seatTiers?: SeatTierSummaryDTO[];
 }
 
 export interface EventRepository {
@@ -26,6 +63,15 @@ export interface EventRepository {
   update(id: string, input: UpdateEventInput): Promise<EventDTO>;
   delete(id: string): Promise<void>;
   addSeats(id: string, seats: number): Promise<EventDTO>;
+  getSeats?(eventId: string): Promise<EventSeatsPayloadDTO>;
+  configureSeatLayout?(
+    eventId: string,
+    input: ConfigureSeatLayoutInput,
+  ): Promise<EventSeatsPayloadDTO>;
+  updateSeatsStatus?(
+    eventId: string,
+    input: UpdateSeatsStatusInput,
+  ): Promise<EventSeatsPayloadDTO>;
 }
 
 /**
@@ -104,5 +150,38 @@ export class EventService {
       `${seats} new seat${seats === 1 ? '' : 's'} added for ${updated.name} (${updated.seatsAvailable} now available).`,
     );
     return updated;
+  }
+
+  getEventSeats(eventId: string): Promise<EventSeatsPayloadDTO> {
+    if (!this.repo.getSeats) {
+      throw new NotFoundError('EVENT_NOT_FOUND', 'Seat layout unavailable');
+    }
+    return this.repo.getSeats(eventId);
+  }
+
+  async configureSeatLayout(
+    eventId: string,
+    input: ConfigureSeatLayoutInput,
+  ): Promise<EventSeatsPayloadDTO> {
+    if (!this.repo.configureSeatLayout) {
+      throw new NotFoundError('EVENT_NOT_FOUND', 'Seat layout unavailable');
+    }
+    const payload = await this.repo.configureSeatLayout(eventId, input);
+    await this.notifySubscribers(
+      payload.event,
+      `Seat layout updated: ${payload.event.name}`,
+      `Assigned seating tiers are now open for ${payload.event.name} (${payload.event.seatsAvailable} seats available).`,
+    );
+    return payload;
+  }
+
+  updateSeatsStatus(
+    eventId: string,
+    input: UpdateSeatsStatusInput,
+  ): Promise<EventSeatsPayloadDTO> {
+    if (!this.repo.updateSeatsStatus) {
+      throw new NotFoundError('EVENT_NOT_FOUND', 'Seat layout unavailable');
+    }
+    return this.repo.updateSeatsStatus(eventId, input);
   }
 }

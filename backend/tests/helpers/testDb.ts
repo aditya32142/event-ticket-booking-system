@@ -28,6 +28,6 @@ export function createTestPgPool(maxConnections = 10): Pool {
  */
 export async function truncateAllTables(pool: Pool): Promise<void> {
   await pool.query(
-    'TRUNCATE TABLE notifications, event_follows, organizer_follows, password_reset_tokens, bookings, events, users RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE booking_tickets, event_seats, event_seat_categories, notifications, event_follows, organizer_follows, password_reset_tokens, bookings, events, users RESTART IDENTITY CASCADE',
   );
 }

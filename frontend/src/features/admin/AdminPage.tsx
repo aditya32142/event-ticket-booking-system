@@ -12,6 +12,7 @@ import { formatInrNumeric } from '../../lib/money';
 import { AddSeatsDialog } from './AddSeatsDialog';
 import { DeleteEventDialog } from './DeleteEventDialog';
 import { EventFormDialog } from './EventFormDialog';
+import { ManageSeatsDialog } from './ManageSeatsDialog';
 import { TicketCheckInDialog } from './TicketCheckInDialog';
 
 const CATEGORY_TABS: Array<{ value: '' | EventCategory; label: string }> = [
@@ -30,6 +31,7 @@ export function AdminPage() {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventDTO | null>(null);
   const [addSeatsTarget, setAddSeatsTarget] = useState<EventDTO | null>(null);
+  const [manageSeatsTarget, setManageSeatsTarget] = useState<EventDTO | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EventDTO | null>(null);
 
   const query = useQuery({
@@ -291,6 +293,14 @@ export function AdminPage() {
                       type="button"
                       variant="secondary"
                       className="px-3 py-1.5 text-xs"
+                      onClick={() => setManageSeatsTarget(event)}
+                    >
+                      Manage seats
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="px-3 py-1.5 text-xs"
                       onClick={() => setAddSeatsTarget(event)}
                     >
                       Add seats
@@ -385,6 +395,14 @@ export function AdminPage() {
                             type="button"
                             variant="secondary"
                             className="px-3 py-1.5 text-xs"
+                            onClick={() => setManageSeatsTarget(event)}
+                          >
+                            Manage seats
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="px-3 py-1.5 text-xs"
                             onClick={() => setAddSeatsTarget(event)}
                           >
                             Add seats
@@ -410,6 +428,7 @@ export function AdminPage() {
 
       <EventFormDialog open={formOpen} onOpenChange={setFormOpen} event={editingEvent} />
       <TicketCheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
+      <ManageSeatsDialog event={manageSeatsTarget} onClose={() => setManageSeatsTarget(null)} />
       <AddSeatsDialog event={addSeatsTarget} onClose={() => setAddSeatsTarget(null)} />
       <DeleteEventDialog event={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>

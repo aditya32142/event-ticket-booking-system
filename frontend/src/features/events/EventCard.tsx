@@ -104,16 +104,42 @@ export function EventCard({
               </svg>
               <dd>{formatLocalDateTime(event.dateTime)}</dd>
             </div>
-            <div className="flex items-center justify-between pt-1">
-              <div className="flex items-center gap-2">
-                <svg className="h-4 w-4 text-violet-600 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path fillRule="evenodd" d="M5.5 3A2.5 2.5 0 003 5.5v2.879a2.5 2.5 0 00.732 1.767l6.5 6.5a2.5 2.5 0 003.536 0l2.878-2.878a2.5 2.5 0 000-3.536l-6.5-6.5A2.5 2.5 0 008.38 3H5.5zM6 7a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
-                </svg>
-                <dd className="font-bold text-slate-900">{formatInr(event.ticketPrice)}</dd>
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <svg className="h-4 w-4 text-violet-600 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M5.5 3A2.5 2.5 0 003 5.5v2.879a2.5 2.5 0 00.732 1.767l6.5 6.5a2.5 2.5 0 003.536 0l2.878-2.878a2.5 2.5 0 000-3.536l-6.5-6.5A2.5 2.5 0 008.38 3H5.5zM6 7a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+                  </svg>
+                  <dd className="font-bold text-slate-900">
+                    {event.seatTiers && event.seatTiers.length > 0
+                      ? `Tickets from ${formatInr(event.startingPrice ?? event.ticketPrice)}`
+                      : formatInr(event.ticketPrice)}
+                  </dd>
+                </div>
+                <dd className="text-xs font-medium text-slate-500">
+                  {event.seatsAvailable} of {event.totalSeats} left
+                </dd>
               </div>
-              <dd className="text-xs font-medium text-slate-500">
-                {event.seatsAvailable} of {event.totalSeats} left
-              </dd>
+              {event.seatTiers && event.seatTiers.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" aria-label="Seat tier pricing">
+                  {event.seatTiers.slice(0, 3).map((tier) => {
+                    const soldOut = tier.availableCount === 0;
+                    return (
+                      <span
+                        key={tier.id}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                          soldOut
+                            ? 'border-slate-200 bg-slate-100 text-slate-400 line-through'
+                            : 'border-violet-200/80 bg-violet-50/70 text-slate-700'
+                        }`}
+                      >
+                        <span>{tier.name}</span>
+                        <span>{soldOut ? 'Sold out' : formatInr(tier.price)}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </dl>
         </div>

@@ -1,9 +1,11 @@
 import type { Request, Response } from 'express';
 import type {
   AddSeatsInput,
+  ConfigureSeatLayoutInput,
   CreateEventInput,
   SearchEventsQuery,
   UpdateEventInput,
+  UpdateSeatsStatusInput,
 } from './eventSchemas.js';
 import type { EventService } from './eventService.js';
 
@@ -48,5 +50,25 @@ export class EventController {
     const { seats } = res.locals.body as AddSeatsInput;
     const updated = await this.eventService.addSeats(id, seats);
     res.status(200).json({ data: updated });
+  };
+
+  getSeats = async (_req: Request, res: Response): Promise<void> => {
+    const { id } = res.locals.params as { id: string };
+    const payload = await this.eventService.getEventSeats(id);
+    res.status(200).json({ data: payload });
+  };
+
+  configureSeatLayout = async (_req: Request, res: Response): Promise<void> => {
+    const { id } = res.locals.params as { id: string };
+    const input = res.locals.body as ConfigureSeatLayoutInput;
+    const payload = await this.eventService.configureSeatLayout(id, input);
+    res.status(200).json({ data: payload });
+  };
+
+  updateSeatsStatus = async (_req: Request, res: Response): Promise<void> => {
+    const { id } = res.locals.params as { id: string };
+    const input = res.locals.body as UpdateSeatsStatusInput;
+    const payload = await this.eventService.updateSeatsStatus(id, input);
+    res.status(200).json({ data: payload });
   };
 }

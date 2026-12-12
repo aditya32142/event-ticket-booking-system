@@ -7,10 +7,12 @@ import type { FollowController } from '../follows/followController.js';
 import type { EventController } from './eventController.js';
 import {
   addSeatsSchema,
+  configureSeatLayoutSchema,
   createEventSchema,
   eventIdParamSchema,
   searchEventsQuerySchema,
   updateEventSchema,
+  updateSeatsStatusSchema,
 } from './eventSchemas.js';
 
 /**
@@ -53,6 +55,22 @@ export function createEventsRouter(
     validateParams(eventIdParamSchema),
     validateBody(addSeatsSchema),
     controller.addSeats,
+  );
+
+  router.get('/:id/seats', validateParams(eventIdParamSchema), controller.getSeats);
+  router.put(
+    '/:id/seat-layout',
+    authorize('admin'),
+    validateParams(eventIdParamSchema),
+    validateBody(configureSeatLayoutSchema),
+    controller.configureSeatLayout,
+  );
+  router.patch(
+    '/:id/seats/status',
+    authorize('admin'),
+    validateParams(eventIdParamSchema),
+    validateBody(updateSeatsStatusSchema),
+    controller.updateSeatsStatus,
   );
 
   if (followController) {

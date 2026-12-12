@@ -1,6 +1,6 @@
 import { canCancelBooking } from '../../domain/bookingPolicy.js';
 import type { EventCategoryDto } from '../events/eventService.js';
-import type { BookingDTO, BookingStatusDto } from './bookingService.js';
+import type { BookingDTO, BookingStatusDto, BookingTicketDTO } from './bookingService.js';
 
 export interface BookingDtoSource {
   id: string;
@@ -13,6 +13,7 @@ export interface BookingDtoSource {
   bookedAt: Date;
   cancelledAt: Date | null;
   checkedInAt?: Date | null;
+  items?: BookingTicketDTO[];
   event: {
     id: string;
     code: string;
@@ -40,6 +41,7 @@ export function toBookingDto(source: BookingDtoSource, now: Date): BookingDTO {
     cancelledAt: source.cancelledAt ? source.cancelledAt.toISOString() : null,
     checkedInAt: source.checkedInAt ? source.checkedInAt.toISOString() : null,
     canCancel: canCancelBooking(source.status, source.event.dateTime, now),
+    items: source.items ?? [],
     event: {
       id: source.event.id,
       code: source.event.code,

@@ -2,6 +2,55 @@ export type UserRole = 'user' | 'admin';
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
 export type BookingStatus = 'confirmed' | 'cancelled';
 export type NotificationType = 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'EVENT_UPDATED';
+export type SeatStatus = 'available' | 'booked' | 'blocked';
+
+export interface SeatTierSummaryDTO {
+  id: string;
+  name: string;
+  price: number;
+  color: string;
+  availableCount: number;
+  totalCount: number;
+}
+
+export interface EventSeatDTO {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  price: number;
+  color: string;
+  rowLabel: string;
+  seatNumber: number;
+  seatLabel: string;
+  status: SeatStatus;
+}
+
+export interface EventSeatsPayloadDTO {
+  event: EventDTO;
+  categories: SeatTierSummaryDTO[];
+  seats: EventSeatDTO[];
+}
+
+export interface AttendeeInput {
+  attendeeName: string;
+  attendeeEmail: string;
+  attendeePhone?: string | null;
+}
+
+export interface SeatSelectionInput extends AttendeeInput {
+  seatId: string;
+}
+
+export interface BookingTicketDTO {
+  id: string;
+  seatId: string | null;
+  seatLabel: string;
+  categoryName: string;
+  unitPrice: number;
+  attendeeName: string;
+  attendeeEmail: string;
+  attendeePhone: string | null;
+}
 
 export interface UserDTO {
   id: string;
@@ -21,8 +70,11 @@ export interface EventDTO {
   category: EventCategory;
   dateTime: string;
   ticketPrice: number;
+  startingPrice?: number;
   seatsAvailable: number;
   totalSeats: number;
+  hasAssignedSeating?: boolean;
+  seatTiers?: SeatTierSummaryDTO[];
 }
 
 export interface BookingEventSummaryDTO {
@@ -47,6 +99,7 @@ export interface BookingDTO {
   cancelledAt: string | null;
   checkedInAt?: string | null;
   canCancel: boolean;
+  items?: BookingTicketDTO[];
   event: BookingEventSummaryDTO;
 }
 

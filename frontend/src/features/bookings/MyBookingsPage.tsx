@@ -213,6 +213,22 @@ export function MyBookingsPage() {
                     <p className="text-xs text-slate-500">
                       Booked {formatLocalDateTime(booking.bookedAt)}
                     </p>
+                    {booking.items && booking.items.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1" aria-label="Booked seats and attendees">
+                        {booking.items.map((item) => (
+                          <span
+                            key={item.id}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                          >
+                            <span className="font-mono font-bold text-violet-700">
+                              {item.seatLabel}
+                            </span>
+                            <span>({item.categoryName})</span>
+                            <span>· {item.attendeeName}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 

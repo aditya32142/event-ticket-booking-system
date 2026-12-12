@@ -8,6 +8,7 @@ import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/Toast';
 import { formatLocalDateTime } from '../../lib/dates';
 import { calculateExactTotal, formatInrNumeric } from '../../lib/money';
+import { AssignedSeatBookingFlow } from './AssignedSeatBookingFlow';
 
 export function BookDialog({
   event,
@@ -90,10 +91,14 @@ export function BookDialog({
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title={`Book tickets — ${event.name}`}
+      size={event.hasAssignedSeating ? 'xl' : 'md'}
+      title={event.hasAssignedSeating ? `Select seats — ${event.name}` : `Book tickets — ${event.name}`}
       description={`${event.venue} · ${formatLocalDateTime(event.dateTime)}`}
     >
-      <div className="space-y-5">
+      {event.hasAssignedSeating ? (
+        <AssignedSeatBookingFlow event={event} onClose={() => onOpenChange(false)} />
+      ) : (
+        <div className="space-y-5">
         {serverError && (
           <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
             {serverError}
@@ -169,7 +174,8 @@ export function BookDialog({
             {mutation.isPending ? 'Booking...' : 'Confirm booking'}
           </Button>
         </div>
-      </div>
+        </div>
+      )}
     </Modal>
   );
 }

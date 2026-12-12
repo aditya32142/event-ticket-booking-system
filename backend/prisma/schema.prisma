@@ -30,6 +30,12 @@ enum NotificationType {
   EVENT_UPDATED
 }
 
+enum SeatStatus {
+  AVAILABLE
+  BOOKED
+  BLOCKED
+}
+
 model User {
   id                  String               @id @default(uuid()) @db.Uuid
   name                String               @db.VarChar(100)
@@ -58,13 +64,16 @@ model Event {
   organizerName  String        @default("Eventix Live") @db.VarChar(120)
   category       EventCategory
   dateTime       DateTime      @db.Timestamptz(6)
-  ticketPrice    Decimal       @db.Decimal(10, 2)
-  seatsAvailable Int
-  totalSeats     Int
-  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime      @updatedAt @db.Timestamptz(6)
-  bookings       Booking[]
-  follows        EventFollow[]
+  ticketPrice        Decimal             @db.Decimal(10, 2)
+  seatsAvailable     Int
+  totalSeats         Int
+  hasAssignedSeating Boolean             @default(false)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(6)
+  bookings           Booking[]
+  follows            EventFollow[]
+  seatCategories     EventSeatCategory[]
+  seats              EventSeat[]
 
   @@index([dateTime])
   @@index([category])
@@ -85,12 +94,72 @@ model Booking {
   checkedInAt DateTime?     @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
-  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  items BookingTicket[]
 
   @@index([userId, bookedAt(sort: Desc)])
   @@index([eventId])
   @@map("bookings")
+}
+
+model EventSeatCategory {
+  id        String      @id @default(uuid()) @db.Uuid
+  eventId   String      @db.Uuid
+  name      String      @db.VarChar(40)
+  price     Decimal     @db.Decimal(10, 2)
+  color     String      @default("#6d28d9") @db.VarChar(24)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime    @updatedAt @db.Timestamptz(6)
+
+  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  seats EventSeat[]
+
+  @@unique([eventId, name])
+  @@index([eventId, sortOrder])
+  @@map("event_seat_categories")
+}
+
+model EventSeat {
+  id         String     @id @default(uuid()) @db.Uuid
+  eventId    String     @db.Uuid
+  categoryId String     @db.Uuid
+  rowLabel   String     @db.VarChar(10)
+  seatNumber Int
+  seatLabel  String     @db.VarChar(20)
+  status     SeatStatus @default(AVAILABLE)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime   @updatedAt @db.Timestamptz(6)
+
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category       EventSeatCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  bookingTickets BookingTicket[]
+
+  @@unique([eventId, seatLabel])
+  @@unique([eventId, rowLabel, seatNumber])
+  @@index([eventId, status])
+  @@map("event_seats")
+}
+
+model BookingTicket {
+  id            String   @id @default(uuid()) @db.Uuid
+  bookingId     String   @db.Uuid
+  seatId        String?  @db.Uuid
+  seatLabel     String   @db.VarChar(20)
+  categoryName  String   @db.VarChar(40)
+  unitPrice     Decimal  @db.Decimal(10, 2)
+  attendeeName  String   @db.VarChar(100)
+  attendeeEmail String   @db.VarChar(255)
+  attendeePhone String?  @db.VarChar(30)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  booking Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat    EventSeat? @relation(fields: [seatId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId])
+  @@index([seatId])
+  @@map("booking_tickets")
 }
 
 model Notification {

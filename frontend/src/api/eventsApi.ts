@@ -1,5 +1,11 @@
 import { apiRequest } from './client';
-import type { BookingDTO, EventCategory, EventDTO } from './types';
+import type {
+  BookingDTO,
+  EventCategory,
+  EventDTO,
+  EventSeatsPayloadDTO,
+  SeatSelectionInput,
+} from './types';
 
 export interface EventSearchFilters {
   name?: string;
@@ -60,9 +66,44 @@ export function addEventSeats(id: string, seats: number): Promise<EventDTO> {
   });
 }
 
-export function bookEventTickets(id: string, tickets: number): Promise<BookingDTO> {
+export function bookEventTickets(
+  id: string,
+  payload: number | { tickets: number } | { selections: SeatSelectionInput[] },
+): Promise<BookingDTO> {
+  const body = typeof payload === 'number' ? { tickets: payload } : payload;
   return apiRequest<BookingDTO>(`/events/${id}/book`, {
     method: 'POST',
-    body: { tickets },
+    body,
+  });
+}
+
+export function getEventSeats(id: string): Promise<EventSeatsPayloadDTO> {
+  return apiRequest<EventSeatsPayloadDTO>(`/events/${id}/seats`);
+}
+
+export function configureEventSeatLayout(
+  id: string,
+  categories: Array<{
+    name: string;
+    price: number;
+    color: string;
+    rows: string[];
+    seatsPerRow: number;
+  }>,
+): Promise<EventSeatsPayloadDTO> {
+  return apiRequest<EventSeatsPayloadDTO>(`/events/${id}/seat-layout`, {
+    method: 'PUT',
+    body: { categories },
+  });
+}
+
+export function updateEventSeatsStatus(
+  id: string,
+  seatIds: string[],
+  status: 'available' | 'blocked',
+): Promise<EventSeatsPayloadDTO> {
+  return apiRequest<EventSeatsPayloadDTO>(`/events/${id}/seats/status`, {
+    method: 'PATCH',
+    body: { seatIds, status },
   });
 }

@@ -1,11 +1,15 @@
 import { randomBytes } from 'node:crypto';
+import { hasEventStarted } from '../../domain/bookingPolicy.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../domain/errors.js';
 import type { EventCategory, Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import type { EventCategoryDto } from '../events/eventService.js';
 import type {
   BookingQueryRepository,
   BookingStatusDto,
+  BookingTicketDTO,
   BookingTxRepository,
   BookingWithAttendee,
+  ClaimedSeatRow,
   PersistedBookingWithEvent,
   ReservedEventRow,
   TransactionRunner,
@@ -46,6 +50,16 @@ function mapBookingWithEventRow(row: {
   bookedAt: Date;
   cancelledAt: Date | null;
   checkedInAt: Date | null;
+  items?: Array<{
+    id: string;
+    seatId: string | null;
+    seatLabel: string;
+    categoryName: string;
+    unitPrice: { toString(): string };
+    attendeeName: string;
+    attendeeEmail: string;
+    attendeePhone: string | null;
+  }>;
   event: {
     id: string;
     code: string;
@@ -68,6 +82,16 @@ function mapBookingWithEventRow(row: {
     bookedAt: row.bookedAt,
     cancelledAt: row.cancelledAt,
     checkedInAt: row.checkedInAt,
+    items: (row.items ?? []).map((item) => ({
+      id: item.id,
+      seatId: item.seatId,
+      seatLabel: item.seatLabel,
+      categoryName: item.categoryName,
+      unitPrice: Number(item.unitPrice.toString()),
+      attendeeName: item.attendeeName,
+      attendeeEmail: item.attendeeEmail,
+      attendeePhone: item.attendeePhone,
+    })),
     event: {
       id: row.event.id,
       code: row.event.code,
@@ -93,6 +117,7 @@ class PrismaBookingTxRepository implements BookingTxRepository {
       UPDATE "events"
       SET "seatsAvailable" = "seatsAvailable" - ${tickets}, "updatedAt" = NOW()
       WHERE "id" = ${eventId}::uuid
+        AND "hasAssignedSeating" = false
         AND "seatsAvailable" >= ${tickets}
         AND "dateTime" > ${now}
       RETURNING "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable"
@@ -116,11 +141,81 @@ class PrismaBookingTxRepository implements BookingTxRepository {
 
   async findEventForFailureReason(
     eventId: string,
-  ): Promise<{ id: string; dateTime: Date; seatsAvailable: number } | null> {
+  ): Promise<{
+    id: string;
+    dateTime: Date;
+    seatsAvailable: number;
+    hasAssignedSeating: boolean;
+  } | null> {
     return this.tx.event.findUnique({
       where: { id: eventId },
-      select: { id: true, dateTime: true, seatsAvailable: true },
+      select: { id: true, dateTime: true, seatsAvailable: true, hasAssignedSeating: true },
     });
+  }
+
+  async reserveAssignedSeats(
+    eventId: string,
+    seatIds: string[],
+    now: Date,
+  ): Promise<{ event: ReservedEventRow; claimedSeats: ClaimedSeatRow[] }> {
+    const eventRow = await this.tx.event.findUnique({
+      where: { id: eventId },
+    });
+    if (!eventRow) {
+      throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+    }
+    if (hasEventStarted(eventRow.dateTime, now)) {
+      throw new ConflictError('EVENT_STARTED', 'Cannot book an event that has already started');
+    }
+    if (!eventRow.hasAssignedSeating) {
+      throw new ValidationError('This event uses general admission rather than assigned seating');
+    }
+
+    const claimed = await this.tx.$queryRaw<ClaimedSeatRow[]>`
+      UPDATE "event_seats" AS es
+      SET "status" = 'BOOKED', "updatedAt" = NOW()
+      FROM "event_seat_categories" AS esc
+      WHERE es."categoryId" = esc."id"
+        AND es."eventId" = ${eventId}::uuid
+        AND es."status" = 'AVAILABLE'
+        AND es."id" = ANY(${seatIds}::uuid[])
+      RETURNING es."id", es."seatLabel", esc."name" AS "categoryName", esc."price"::float8 AS "price"
+    `;
+
+    if (claimed.length !== seatIds.length) {
+      throw new ConflictError(
+        'SEAT_UNAVAILABLE',
+        'One or more selected seats are no longer available',
+      );
+    }
+
+    const updatedEvents = await this.tx.$queryRaw<RawReservedEvent[]>`
+      UPDATE "events"
+      SET "seatsAvailable" = "seatsAvailable" - ${claimed.length}, "updatedAt" = NOW()
+      WHERE "id" = ${eventId}::uuid
+        AND "seatsAvailable" >= ${claimed.length}
+      RETURNING "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable"
+    `;
+
+    const reserved = updatedEvents[0];
+    if (!reserved) {
+      throw new ConflictError('SEAT_UNAVAILABLE', 'Insufficient available seats');
+    }
+
+    return {
+      event: {
+        id: reserved.id,
+        code: reserved.code,
+        name: reserved.name,
+        venue: reserved.venue,
+        organizerName: reserved.organizerName,
+        category: ENUM_TO_CATEGORY[reserved.category],
+        dateTime: reserved.dateTime,
+        ticketPrice: Number(reserved.ticketPrice.toString()),
+        seatsAvailable: reserved.seatsAvailable,
+      },
+      claimedSeats: claimed,
+    };
   }
 
   async createBooking(input: {
@@ -130,6 +225,15 @@ class PrismaBookingTxRepository implements BookingTxRepository {
     unitPrice: number;
     totalPrice: number;
     bookedAt: Date;
+    items?: Array<{
+      seatId: string | null;
+      seatLabel: string;
+      categoryName: string;
+      unitPrice: number;
+      attendeeName: string;
+      attendeeEmail: string;
+      attendeePhone: string | null;
+    }>;
   }): Promise<{
     id: string;
     eventId: string;
@@ -141,6 +245,7 @@ class PrismaBookingTxRepository implements BookingTxRepository {
     bookedAt: Date;
     cancelledAt: Date | null;
     checkedInAt: Date | null;
+    items?: BookingTicketDTO[];
   }> {
     const created = await this.tx.booking.create({
       data: {
@@ -152,7 +257,23 @@ class PrismaBookingTxRepository implements BookingTxRepository {
         totalPrice: input.totalPrice.toFixed(2),
         status: 'CONFIRMED',
         bookedAt: input.bookedAt,
+        ...(input.items && input.items.length > 0
+          ? {
+              items: {
+                create: input.items.map((item) => ({
+                  seatId: item.seatId,
+                  seatLabel: item.seatLabel,
+                  categoryName: item.categoryName,
+                  unitPrice: item.unitPrice.toFixed(2),
+                  attendeeName: item.attendeeName,
+                  attendeeEmail: item.attendeeEmail,
+                  attendeePhone: item.attendeePhone,
+                })),
+              },
+            }
+          : {}),
       },
+      include: { items: true },
     });
     return {
       id: created.id,
@@ -165,13 +286,23 @@ class PrismaBookingTxRepository implements BookingTxRepository {
       bookedAt: created.bookedAt,
       cancelledAt: created.cancelledAt,
       checkedInAt: created.checkedInAt,
+      items: created.items.map((item) => ({
+        id: item.id,
+        seatId: item.seatId,
+        seatLabel: item.seatLabel,
+        categoryName: item.categoryName,
+        unitPrice: Number(item.unitPrice.toString()),
+        attendeeName: item.attendeeName,
+        attendeeEmail: item.attendeeEmail,
+        attendeePhone: item.attendeePhone,
+      })),
     };
   }
 
   async findBookingWithEvent(bookingId: string): Promise<PersistedBookingWithEvent | null> {
     const row = await this.tx.booking.findUnique({
       where: { id: bookingId },
-      include: { event: true },
+      include: { event: true, items: true },
     });
     return row ? mapBookingWithEventRow(row) : null;
   }
@@ -189,6 +320,23 @@ class PrismaBookingTxRepository implements BookingTxRepository {
       where: { id: eventId },
       data: { seatsAvailable: { increment: tickets } },
     });
+  }
+
+  async releaseAssignedSeats(eventId: string, seatIds: string[]): Promise<void> {
+    const updated = await this.tx.eventSeat.updateMany({
+      where: {
+        eventId,
+        id: { in: seatIds },
+        status: 'BOOKED',
+      },
+      data: { status: 'AVAILABLE' },
+    });
+    if (updated.count > 0) {
+      await this.tx.event.update({
+        where: { id: eventId },
+        data: { seatsAvailable: { increment: updated.count } },
+      });
+    }
   }
 }
 
@@ -219,7 +367,7 @@ export class PrismaBookingQueryRepository implements BookingQueryRepository {
   async listByUser(userId: string): Promise<PersistedBookingWithEvent[]> {
     const rows = await this.prisma.booking.findMany({
       where: { userId },
-      include: { event: true },
+      include: { event: true, items: { orderBy: { createdAt: 'asc' } } },
       orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(mapBookingWithEventRow);

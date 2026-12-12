@@ -163,7 +163,71 @@ export const searchEventsQuerySchema = z
     }
   });
 
+export const seatLayoutCategorySchema = z
+  .object({
+    name: z.string().trim().min(1, 'Category name is required').max(40),
+    price: z.coerce
+      .number()
+      .finite()
+      .min(0, 'Price must be non-negative')
+      .max(99_999_999.99)
+      .refine((v) => Math.round(v * 100) === v * 100, {
+        message: 'Price must have at most 2 decimal places',
+      }),
+    color: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a 6-digit hex code')
+      .default('#6d28d9'),
+    rows: z.array(z.string().trim().min(1).max(10)).min(1, 'Select at least one row'),
+    seatsPerRow: z.coerce.number().int().min(1).max(50),
+  })
+  .strict();
+
+export const configureSeatLayoutSchema = z
+  .object({
+    categories: z.array(seatLayoutCategorySchema).min(1).max(10),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    const names = new Set<string>();
+    const rowSet = new Set<string>();
+    for (let i = 0; i < data.categories.length; i += 1) {
+      const cat = data.categories[i]!;
+      const normName = cat.name.toLowerCase();
+      if (names.has(normName)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['categories', i, 'name'],
+          message: `Duplicate seat category '${cat.name}'`,
+        });
+      }
+      names.add(normName);
+
+      for (const row of cat.rows) {
+        const normRow = row.toUpperCase();
+        if (rowSet.has(normRow)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['categories', i, 'rows'],
+            message: `Row '${normRow}' cannot belong to multiple categories`,
+          });
+        }
+        rowSet.add(normRow);
+      }
+    }
+  });
+
+export const updateSeatsStatusSchema = z
+  .object({
+    seatIds: z.array(z.string().uuid('Seat ID must be a valid UUID')).min(1).max(200),
+    status: z.enum(['available', 'blocked']),
+  })
+  .strict();
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
 export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
+export type ConfigureSeatLayoutInput = z.infer<typeof configureSeatLayoutSchema>;
+export type UpdateSeatsStatusInput = z.infer<typeof updateSeatsStatusSchema>;

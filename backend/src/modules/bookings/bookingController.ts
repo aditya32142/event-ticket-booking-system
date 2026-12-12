@@ -12,9 +12,11 @@ export class BookingController {
   book = async (_req: Request, res: Response): Promise<void> => {
     const user = res.locals.user as AuthenticatedUser;
     const { id: eventId } = res.locals.params as { id: string };
-    const { tickets } = res.locals.body as BookTicketsInput;
+    const input = res.locals.body as BookTicketsInput;
 
-    const booking = await this.bookingService.book(user.id, eventId, tickets);
+    const booking = input.selections
+      ? await this.bookingService.bookAssignedSeats(user.id, eventId, input.selections)
+      : await this.bookingService.book(user.id, eventId, input.tickets!, input.attendees);
     res.status(201).json({ data: booking });
   };
 

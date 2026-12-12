@@ -2,8 +2,27 @@ import { getPrismaErrorCode } from '../../db/prismaErrors.js';
 import { ConflictError, NotFoundError } from '../../domain/errors.js';
 import { Prisma, type Event, type PrismaClient } from '../../generated/prisma/client.js';
 import { toCategoryEnum, toEventDto } from './eventMappers.js';
-import type { CreateEventInput, SearchEventsQuery, UpdateEventInput } from './eventSchemas.js';
-import type { EventDTO, EventRepository } from './eventService.js';
+import type {
+  ConfigureSeatLayoutInput,
+  CreateEventInput,
+  SearchEventsQuery,
+  UpdateEventInput,
+  UpdateSeatsStatusInput,
+} from './eventSchemas.js';
+import type {
+  EventDTO,
+  EventRepository,
+  EventSeatDTO,
+  EventSeatsPayloadDTO,
+  SeatStatusDto,
+  SeatTierSummaryDTO,
+} from './eventService.js';
+
+const SEAT_STATUS_TO_DTO = {
+  AVAILABLE: 'available',
+  BOOKED: 'booked',
+  BLOCKED: 'blocked',
+} as const satisfies Record<'AVAILABLE' | 'BOOKED' | 'BLOCKED', SeatStatusDto>;
 
 /**
  * Prisma-backed EventRepository mapping constraint violations to typed domain errors.
@@ -40,7 +59,8 @@ export class PrismaEventRepository implements EventRepository {
       where: { dateTime: { gt: now } },
       orderBy: { dateTime: 'asc' },
     });
-    return events.map(toEventDto);
+    const tierMap = await this.loadSeatTiersForEvents(events.map((e) => e.id));
+    return events.map((e) => toEventDto(e, tierMap.get(e.id) ?? []));
   }
 
   async search(query: SearchEventsQuery, now: Date): Promise<EventDTO[]> {
@@ -82,12 +102,13 @@ export class PrismaEventRepository implements EventRepository {
       conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
 
     const events = await this.prisma.$queryRaw<Event[]>`
-      SELECT "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "createdAt", "updatedAt"
+      SELECT "id", "code", "name", "venue", "organizerName", "category", "dateTime", "ticketPrice", "seatsAvailable", "totalSeats", "hasAssignedSeating", "createdAt", "updatedAt"
       FROM "events"
       ${whereClause}
       ORDER BY "dateTime" ASC
     `;
-    return events.map(toEventDto);
+    const tierMap = await this.loadSeatTiersForEvents(events.map((e) => e.id));
+    return events.map((e) => toEventDto(e, tierMap.get(e.id) ?? []));
   }
 
   async update(id: string, input: UpdateEventInput): Promise<EventDTO> {
@@ -137,6 +158,16 @@ export class PrismaEventRepository implements EventRepository {
 
   async addSeats(id: string, seats: number): Promise<EventDTO> {
     try {
+      const existing = await this.prisma.event.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+      }
+      if (existing.hasAssignedSeating) {
+        throw new ConflictError(
+          'ASSIGNED_SEATING_EVENT',
+          'Use Manage Seats to add or unblock seats on assigned-seating events',
+        );
+      }
       const updated = await this.prisma.event.update({
         where: { id },
         data: {
@@ -151,5 +182,232 @@ export class PrismaEventRepository implements EventRepository {
       }
       throw err;
     }
+  }
+
+  private async loadSeatTiersForEvents(
+    eventIds: string[],
+  ): Promise<Map<string, SeatTierSummaryDTO[]>> {
+    const map = new Map<string, SeatTierSummaryDTO[]>();
+    if (eventIds.length === 0) return map;
+
+    const [categories, seats] = await Promise.all([
+      this.prisma.eventSeatCategory.findMany({
+        where: { eventId: { in: eventIds } },
+        orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }],
+      }),
+      this.prisma.eventSeat.findMany({
+        where: { eventId: { in: eventIds } },
+        select: { eventId: true, categoryId: true, status: true },
+      }),
+    ]);
+
+    const counts = new Map<string, { available: number; total: number }>();
+    for (const s of seats) {
+      const key = `${s.eventId}:${s.categoryId}`;
+      const cur = counts.get(key) ?? { available: 0, total: 0 };
+      cur.total += 1;
+      if (s.status === 'AVAILABLE') cur.available += 1;
+      counts.set(key, cur);
+    }
+
+    for (const cat of categories) {
+      const c = counts.get(`${cat.eventId}:${cat.id}`) ?? { available: 0, total: 0 };
+      const list = map.get(cat.eventId) ?? [];
+      list.push({
+        id: cat.id,
+        name: cat.name,
+        price: Number(cat.price.toString()),
+        color: cat.color,
+        availableCount: c.available,
+        totalCount: c.total,
+      });
+      map.set(cat.eventId, list);
+    }
+
+    return map;
+  }
+
+  async getSeats(eventId: string): Promise<EventSeatsPayloadDTO> {
+    const event = await this.prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) {
+      throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+    }
+
+    const [categories, seatRows] = await Promise.all([
+      this.prisma.eventSeatCategory.findMany({
+        where: { eventId },
+        orderBy: [{ sortOrder: 'asc' }, { price: 'asc' }],
+      }),
+      this.prisma.eventSeat.findMany({
+        where: { eventId },
+        include: { category: true },
+        orderBy: [{ rowLabel: 'asc' }, { seatNumber: 'asc' }],
+      }),
+    ]);
+
+    const tierCounts = new Map<string, { available: number; total: number }>();
+    const seats: EventSeatDTO[] = seatRows.map((s) => {
+      const cur = tierCounts.get(s.categoryId) ?? { available: 0, total: 0 };
+      cur.total += 1;
+      if (s.status === 'AVAILABLE') cur.available += 1;
+      tierCounts.set(s.categoryId, cur);
+
+      return {
+        id: s.id,
+        categoryId: s.categoryId,
+        categoryName: s.category.name,
+        price: Number(s.category.price.toString()),
+        color: s.category.color,
+        rowLabel: s.rowLabel,
+        seatNumber: s.seatNumber,
+        seatLabel: s.seatLabel,
+        status: SEAT_STATUS_TO_DTO[s.status],
+      };
+    });
+
+    const tierSummaries: SeatTierSummaryDTO[] = categories.map((cat) => {
+      const c = tierCounts.get(cat.id) ?? { available: 0, total: 0 };
+      return {
+        id: cat.id,
+        name: cat.name,
+        price: Number(cat.price.toString()),
+        color: cat.color,
+        availableCount: c.available,
+        totalCount: c.total,
+      };
+    });
+
+    return {
+      event: toEventDto(event, tierSummaries),
+      categories: tierSummaries,
+      seats,
+    };
+  }
+
+  async configureSeatLayout(
+    eventId: string,
+    input: ConfigureSeatLayoutInput,
+  ): Promise<EventSeatsPayloadDTO> {
+    await this.prisma.$transaction(async (tx) => {
+      const event = await tx.event.findUnique({ where: { id: eventId } });
+      if (!event) {
+        throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+      }
+
+      const bookedCount = await tx.eventSeat.count({
+        where: { eventId, status: 'BOOKED' },
+      });
+      if (bookedCount > 0) {
+        throw new ConflictError(
+          'EVENT_HAS_BOOKED_SEATS',
+          'Cannot replace seat layout after seats have been booked. Block or unblock individual seats instead.',
+        );
+      }
+
+      await tx.eventSeat.deleteMany({ where: { eventId } });
+      await tx.eventSeatCategory.deleteMany({ where: { eventId } });
+
+      let totalSeats = 0;
+      let minPrice = Number.POSITIVE_INFINITY;
+
+      for (let i = 0; i < input.categories.length; i += 1) {
+        const cat = input.categories[i]!;
+        minPrice = Math.min(minPrice, cat.price);
+        const createdCategory = await tx.eventSeatCategory.create({
+          data: {
+            eventId,
+            name: cat.name,
+            price: cat.price.toFixed(2),
+            color: cat.color,
+            sortOrder: i,
+          },
+        });
+
+        const seatsToCreate: Array<{
+          eventId: string;
+          categoryId: string;
+          rowLabel: string;
+          seatNumber: number;
+          seatLabel: string;
+          status: 'AVAILABLE';
+        }> = [];
+
+        for (const rawRow of cat.rows) {
+          const rowLabel = rawRow.trim().toUpperCase();
+          for (let num = 1; num <= cat.seatsPerRow; num += 1) {
+            seatsToCreate.push({
+              eventId,
+              categoryId: createdCategory.id,
+              rowLabel,
+              seatNumber: num,
+              seatLabel: `${rowLabel}${num}`,
+              status: 'AVAILABLE',
+            });
+            totalSeats += 1;
+          }
+        }
+
+        if (seatsToCreate.length > 0) {
+          await tx.eventSeat.createMany({ data: seatsToCreate });
+        }
+      }
+
+      await tx.event.update({
+        where: { id: eventId },
+        data: {
+          hasAssignedSeating: true,
+          seatsAvailable: totalSeats,
+          totalSeats,
+          ticketPrice: Number.isFinite(minPrice) ? minPrice.toFixed(2) : event.ticketPrice,
+        },
+      });
+    });
+
+    return this.getSeats(eventId);
+  }
+
+  async updateSeatsStatus(
+    eventId: string,
+    input: UpdateSeatsStatusInput,
+  ): Promise<EventSeatsPayloadDTO> {
+    await this.prisma.$transaction(async (tx) => {
+      const event = await tx.event.findUnique({ where: { id: eventId } });
+      if (!event) {
+        throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+      }
+
+      const uniqueSeatIds = [...new Set(input.seatIds)];
+      const targets = await tx.eventSeat.findMany({
+        where: { eventId, id: { in: uniqueSeatIds } },
+        select: { id: true, status: true },
+      });
+
+      if (targets.length !== uniqueSeatIds.length) {
+        throw new NotFoundError('SEAT_NOT_FOUND', 'One or more seats do not belong to this event');
+      }
+
+      if (targets.some((s) => s.status === 'BOOKED')) {
+        throw new ConflictError(
+          'SEAT_ALREADY_BOOKED',
+          'Booked seats cannot be blocked or modified directly',
+        );
+      }
+
+      await tx.eventSeat.updateMany({
+        where: { eventId, id: { in: uniqueSeatIds } },
+        data: { status: input.status === 'blocked' ? 'BLOCKED' : 'AVAILABLE' },
+      });
+
+      const availableCount = await tx.eventSeat.count({
+        where: { eventId, status: 'AVAILABLE' },
+      });
+
+      await tx.event.update({
+        where: { id: eventId },
+        data: { seatsAvailable: availableCount },
+      });
+    });
+
+    return this.getSeats(eventId);
   }
 }

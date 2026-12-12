@@ -1,14 +1,31 @@
 import { hasEventStarted } from '../../domain/bookingPolicy.js';
 import type { Clock } from '../../domain/clock.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../domain/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../domain/errors.js';
 import { calculateTotalPrice } from '../../domain/money.js';
 import { extractTicketCode, generateBookingTicketPdf } from '../../services/ticketPassService.js';
 import type { UserRole } from '../../services/tokenService.js';
 import type { EventCategoryDto } from '../events/eventService.js';
 import type { NotificationService } from '../notifications/notificationService.js';
 import { toBookingDto } from './bookingMappers.js';
+import type { AttendeeInput, SeatSelectionInput } from './bookingSchemas.js';
 
 export type BookingStatusDto = 'confirmed' | 'cancelled';
+
+export interface BookingTicketDTO {
+  id: string;
+  seatId: string | null;
+  seatLabel: string;
+  categoryName: string;
+  unitPrice: number;
+  attendeeName: string;
+  attendeeEmail: string;
+  attendeePhone: string | null;
+}
 
 export interface BookingEventSummaryDTO {
   id: string;
@@ -32,6 +49,7 @@ export interface BookingDTO {
   cancelledAt: string | null;
   checkedInAt: string | null;
   canCancel: boolean;
+  items?: BookingTicketDTO[];
   event: BookingEventSummaryDTO;
 }
 
@@ -56,6 +74,13 @@ export interface ReservedEventRow {
   seatsAvailable: number;
 }
 
+export interface ClaimedSeatRow {
+  id: string;
+  seatLabel: string;
+  categoryName: string;
+  price: number;
+}
+
 export interface PersistedBookingWithEvent {
   id: string;
   userId: string;
@@ -68,6 +93,7 @@ export interface PersistedBookingWithEvent {
   bookedAt: Date;
   cancelledAt: Date | null;
   checkedInAt?: Date | null;
+  items?: BookingTicketDTO[];
   event: {
     id: string;
     code: string;
@@ -92,7 +118,17 @@ export interface BookingTxRepository {
   reserveEventSeats(eventId: string, tickets: number, now: Date): Promise<ReservedEventRow | null>;
   findEventForFailureReason(
     eventId: string,
-  ): Promise<{ id: string; dateTime: Date; seatsAvailable: number } | null>;
+  ): Promise<{
+    id: string;
+    dateTime: Date;
+    seatsAvailable: number;
+    hasAssignedSeating?: boolean;
+  } | null>;
+  reserveAssignedSeats?(
+    eventId: string,
+    seatIds: string[],
+    now: Date,
+  ): Promise<{ event: ReservedEventRow; claimedSeats: ClaimedSeatRow[] }>;
   createBooking(input: {
     userId: string;
     eventId: string;
@@ -100,6 +136,15 @@ export interface BookingTxRepository {
     unitPrice: number;
     totalPrice: number;
     bookedAt: Date;
+    items?: Array<{
+      seatId: string | null;
+      seatLabel: string;
+      categoryName: string;
+      unitPrice: number;
+      attendeeName: string;
+      attendeeEmail: string;
+      attendeePhone: string | null;
+    }>;
   }): Promise<{
     id: string;
     eventId: string;
@@ -111,10 +156,12 @@ export interface BookingTxRepository {
     bookedAt: Date;
     cancelledAt: Date | null;
     checkedInAt?: Date | null;
+    items?: BookingTicketDTO[];
   }>;
   findBookingWithEvent(bookingId: string): Promise<PersistedBookingWithEvent | null>;
   markCancelledIfConfirmed(bookingId: string, cancelledAt: Date): Promise<number>;
   addAvailableSeats(eventId: string, tickets: number): Promise<void>;
+  releaseAssignedSeats?(eventId: string, seatIds: string[]): Promise<void>;
 }
 
 export interface TransactionRunner {
@@ -145,7 +192,12 @@ export class BookingService {
     return rows.map((row) => toBookingDto(row, now));
   }
 
-  async book(userId: string, eventId: string, tickets: number): Promise<BookingDTO> {
+  async book(
+    userId: string,
+    eventId: string,
+    tickets: number,
+    attendees?: AttendeeInput[],
+  ): Promise<BookingDTO> {
     const now = this.clock.now();
 
     const result = await this.txRunner.run(async (tx) => {
@@ -155,6 +207,11 @@ export class BookingService {
         const existing = await tx.findEventForFailureReason(eventId);
         if (!existing) {
           throw new NotFoundError('EVENT_NOT_FOUND', 'Event not found');
+        }
+        if (existing.hasAssignedSeating) {
+          throw new ValidationError('Please select specific seats for this event', [
+            { field: 'selections', message: 'Please select specific seats for this event' },
+          ]);
         }
         if (hasEventStarted(existing.dateTime, now)) {
           throw new ConflictError('EVENT_STARTED', 'Cannot book an event that has already started');
@@ -177,6 +234,15 @@ export class BookingService {
 
       const unitPrice = reserved.ticketPrice;
       const totalPrice = calculateTotalPrice(unitPrice, tickets);
+      const items = attendees?.map((att, idx) => ({
+        seatId: null,
+        seatLabel: `GA-${idx + 1}`,
+        categoryName: 'General Admission',
+        unitPrice,
+        attendeeName: att.attendeeName,
+        attendeeEmail: att.attendeeEmail,
+        attendeePhone: att.attendeePhone ?? null,
+      }));
       const created = await tx.createBooking({
         userId,
         eventId,
@@ -184,6 +250,7 @@ export class BookingService {
         unitPrice,
         totalPrice,
         bookedAt: now,
+        items,
       });
 
       return toBookingDto(
@@ -195,24 +262,85 @@ export class BookingService {
       );
     });
 
-    if (this.notifications) {
-      await this.notifications
-        .dispatch([
-          {
-            userId,
-            type: 'BOOKING_CONFIRMED',
-            title: `Booking confirmed: ${result.event.name}`,
-            message: `Confirmed ${result.tickets} ticket${result.tickets === 1 ? '' : 's'} for ${result.event.name}. Pass code: ${result.ticketCode}.`,
-            eventId: result.eventId,
-            bookingId: result.id,
-          },
-        ])
-        .catch(() => {
-          // Notification persistence must never revert a committed ticket booking.
-        });
-    }
-
+    await this.dispatchBookingNotification(userId, result);
     return result;
+  }
+
+  async bookAssignedSeats(
+    userId: string,
+    eventId: string,
+    selections: SeatSelectionInput[],
+  ): Promise<BookingDTO> {
+    const now = this.clock.now();
+
+    const result = await this.txRunner.run(async (tx) => {
+      if (!tx.reserveAssignedSeats) {
+        throw new ValidationError('Assigned seat booking is unavailable');
+      }
+      const { event, claimedSeats } = await tx.reserveAssignedSeats(
+        eventId,
+        selections.map((s) => s.seatId),
+        now,
+      );
+
+      const claimedById = new Map(claimedSeats.map((s) => [s.id, s]));
+      const items = selections.map((sel) => {
+        const seat = claimedById.get(sel.seatId)!;
+        return {
+          seatId: seat.id,
+          seatLabel: seat.seatLabel,
+          categoryName: seat.categoryName,
+          unitPrice: seat.price,
+          attendeeName: sel.attendeeName,
+          attendeeEmail: sel.attendeeEmail,
+          attendeePhone: sel.attendeePhone ?? null,
+        };
+      });
+
+      // Backend strictly computes total from database seat category prices.
+      const totalCents = items.reduce((sum, item) => sum + Math.round(item.unitPrice * 100), 0);
+      const totalPrice = totalCents / 100;
+      const unitPrice = Math.round(totalCents / items.length) / 100;
+
+      const created = await tx.createBooking({
+        userId,
+        eventId,
+        tickets: items.length,
+        unitPrice,
+        totalPrice,
+        bookedAt: now,
+        items,
+      });
+
+      return toBookingDto(
+        {
+          ...created,
+          event,
+        },
+        now,
+      );
+    });
+
+    await this.dispatchBookingNotification(userId, result);
+    return result;
+  }
+
+  private async dispatchBookingNotification(userId: string, result: BookingDTO): Promise<void> {
+    if (!this.notifications) return;
+    await this.notifications
+      .dispatch([
+        {
+          userId,
+          type: 'BOOKING_CONFIRMED',
+          title: `Booking confirmed: ${result.event.name}`,
+          message: `Confirmed ${result.tickets} ticket${result.tickets === 1 ? '' : 's'} for ${result.event.name}. Pass code: ${result.ticketCode}.`,
+          eventId: result.eventId,
+          bookingId: result.id,
+        },
+      ])
+      .catch(() => {
+        // Notification persistence must never revert a committed ticket booking.
+      });
   }
 
   async cancel(userId: string, bookingId: string): Promise<BookingDTO> {
@@ -241,7 +369,14 @@ export class BookingService {
         throw new ConflictError('ALREADY_CANCELLED', 'Booking has already been cancelled');
       }
 
-      await tx.addAvailableSeats(booking.eventId, booking.tickets);
+      const seatIds = (booking.items ?? [])
+        .map((item) => item.seatId)
+        .filter((sid): sid is string => Boolean(sid));
+      if (seatIds.length > 0 && tx.releaseAssignedSeats) {
+        await tx.releaseAssignedSeats(booking.eventId, seatIds);
+      } else {
+        await tx.addAvailableSeats(booking.eventId, booking.tickets);
+      }
 
       return toBookingDto(
         {

@@ -1,5 +1,5 @@
 import type { Event, EventCategory } from '../../generated/prisma/client.js';
-import type { EventCategoryDto, EventDTO } from './eventService.js';
+import type { EventCategoryDto, EventDTO, SeatTierSummaryDTO } from './eventService.js';
 
 const CATEGORY_TO_ENUM: Record<EventCategoryDto, EventCategory> = {
   concert: 'CONCERT',
@@ -25,7 +25,22 @@ export function toCategoryEnum(category: EventCategoryDto): EventCategory {
 /**
  * Maps a persisted Event record into an EventDTO with numeric ticketPrice and UTC ISO dateTime.
  */
-export function toEventDto(event: Event): EventDTO {
+export function toEventDto(
+  event: Event,
+  seatTiers: SeatTierSummaryDTO[] = [],
+): EventDTO {
+  const basePrice = Number(event.ticketPrice.toString());
+  const availablePrices = seatTiers
+    .filter((t) => t.availableCount > 0)
+    .map((t) => t.price);
+  const allTierPrices = seatTiers.map((t) => t.price);
+  const startingPrice =
+    availablePrices.length > 0
+      ? Math.min(...availablePrices)
+      : allTierPrices.length > 0
+        ? Math.min(...allTierPrices)
+        : basePrice;
+
   return {
     id: event.id,
     code: event.code,
@@ -34,8 +49,11 @@ export function toEventDto(event: Event): EventDTO {
     organizerName: event.organizerName,
     category: ENUM_TO_CATEGORY[event.category],
     dateTime: event.dateTime.toISOString(),
-    ticketPrice: Number(event.ticketPrice.toString()),
+    ticketPrice: basePrice,
+    startingPrice,
     seatsAvailable: event.seatsAvailable,
     totalSeats: event.totalSeats,
+    hasAssignedSeating: event.hasAssignedSeating,
+    seatTiers,
   };
 }
