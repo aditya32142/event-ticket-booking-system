@@ -53,4 +53,10 @@ export class BookingController {
     const result = await this.bookingService.validateTicket(ticketCode);
     res.status(200).json({ data: result });
   };
+
+  getPublicPass = async (req: Request, res: Response): Promise<void> => {
+    const ticketCode = String(req.params.ticketCode ?? '');
+    const pass = await this.bookingService.getPublicPass(ticketCode);
+    res.status(200).json({ data: pass });
+  };
 }

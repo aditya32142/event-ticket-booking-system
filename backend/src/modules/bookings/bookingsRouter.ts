@@ -12,6 +12,7 @@ export function createBookingsRouter(
   controller: BookingController,
 ): Router {
   const router = Router();
+  router.get('/pass/:ticketCode', controller.getPublicPass);
   router.use(authenticate);
 
   router.get('/me', controller.listMine);

@@ -68,6 +68,8 @@ function mapBookingWithEventRow(row: {
     organizerName: string;
     category: EventCategory;
     dateTime: Date;
+    imageUrl: string | null;
+    hasAssignedSeating: boolean;
   };
 }): PersistedBookingWithEvent {
   return {
@@ -100,6 +102,8 @@ function mapBookingWithEventRow(row: {
       organizerName: row.event.organizerName,
       category: ENUM_TO_CATEGORY[row.event.category],
       dateTime: row.event.dateTime,
+      imageUrl: row.event.imageUrl,
+      hasAssignedSeating: row.event.hasAssignedSeating,
     },
   };
 }
@@ -386,6 +390,7 @@ export class PrismaBookingQueryRepository implements BookingQueryRepository {
       where: { id: bookingId },
       include: {
         event: true,
+        items: { orderBy: { createdAt: 'asc' } },
         user: { select: { name: true, email: true } },
       },
     });
@@ -403,6 +408,7 @@ export class PrismaBookingQueryRepository implements BookingQueryRepository {
       where: { ticketCode },
       include: {
         event: true,
+        items: { orderBy: { createdAt: 'asc' } },
         user: { select: { name: true, email: true } },
       },
     });

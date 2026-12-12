@@ -35,6 +35,8 @@ export interface BookingEventSummaryDTO {
   organizerName: string;
   category: EventCategoryDto;
   dateTime: string;
+  imageUrl?: string | null;
+  hasAssignedSeating?: boolean;
 }
 
 export interface BookingDTO {
@@ -102,6 +104,8 @@ export interface PersistedBookingWithEvent {
     organizerName?: string;
     category: EventCategoryDto;
     dateTime: Date;
+    imageUrl?: string | null;
+    hasAssignedSeating?: boolean;
   };
 }
 
@@ -185,6 +189,7 @@ export class BookingService {
     private readonly clock: Clock,
     private readonly queryRepo?: BookingQueryRepository,
     private readonly notifications?: NotificationService,
+    private readonly frontendUrl: string = 'https://geteventix.vercel.app',
   ) {}
 
   async listMyBookings(userId: string): Promise<BookingDTO[]> {
@@ -454,6 +459,7 @@ export class BookingService {
       throw new ForbiddenError('You do not have permission to download this ticket');
     }
 
+    const baseUrl = this.frontendUrl.replace(/\/+$/, '');
     const buffer = await generateBookingTicketPdf({
       ticketCode: record.ticketCode,
       bookingId: record.id,
@@ -465,6 +471,8 @@ export class BookingService {
       status: record.status,
       bookedAt: record.bookedAt,
       checkedInAt: record.checkedInAt,
+      passUrl: `${baseUrl}/pass/${record.ticketCode}`,
+      items: record.items ?? [],
       event: {
         code: record.event.code,
         name: record.event.name,
@@ -472,12 +480,35 @@ export class BookingService {
         organizerName: record.event.organizerName ?? 'Eventix Live',
         category: record.event.category,
         dateTime: record.event.dateTime,
+        imageUrl: record.event.imageUrl ?? null,
+        hasAssignedSeating: record.event.hasAssignedSeating ?? false,
       },
     });
 
     return {
       filename: `eventix-${record.ticketCode}.pdf`,
       buffer,
+    };
+  }
+
+  async getPublicPass(rawCode: string): Promise<BookingDTO & { attendeeName: string }> {
+    if (!this.queryRepo?.findWithAttendeeByTicketCode) {
+      throw new NotFoundError('TICKET_NOT_FOUND', 'Ticket pass not found');
+    }
+
+    const ticketCode = extractTicketCode(rawCode);
+    const record = await this.queryRepo.findWithAttendeeByTicketCode(ticketCode);
+    if (!record) {
+      throw new NotFoundError('TICKET_NOT_FOUND', 'No booking matches that ticket code');
+    }
+
+    const dto = toBookingDto(record, this.clock.now());
+    return {
+      ...dto,
+      attendeeName:
+        record.attendee?.name ??
+        record.items?.[0]?.attendeeName ??
+        'Eventix Guest',
     };
   }
 

@@ -12,6 +12,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { MyBookingsPage } from './features/bookings/MyBookingsPage';
+import { PublicPassPage } from './features/bookings/PublicPassPage';
 import { DashboardPage } from './features/events/DashboardPage';
 import { ExploreEventsPage } from './features/events/ExploreEventsPage';
 import { PublicHomePage } from './features/home/PublicHomePage';
@@ -39,6 +40,7 @@ export function AppRoutes() {
       <Route path="/" element={<HomeRoute />} />
       <Route path="/faq" element={<FaqPage />} />
       <Route path="/info/:slug" element={<InfoPage />} />
+      <Route path="/pass/:ticketCode" element={<PublicPassPage />} />
       <Route element={<GuestOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

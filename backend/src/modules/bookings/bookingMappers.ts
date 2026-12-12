@@ -22,6 +22,8 @@ export interface BookingDtoSource {
     organizerName?: string;
     category: EventCategoryDto;
     dateTime: Date;
+    imageUrl?: string | null;
+    hasAssignedSeating?: boolean;
   };
 }
 
@@ -50,6 +52,8 @@ export function toBookingDto(source: BookingDtoSource, now: Date): BookingDTO {
       organizerName: source.event.organizerName ?? 'Eventix Live',
       category: source.event.category,
       dateTime: source.event.dateTime.toISOString(),
+      imageUrl: source.event.imageUrl ?? null,
+      hasAssignedSeating: source.event.hasAssignedSeating ?? false,
     },
   };
 }

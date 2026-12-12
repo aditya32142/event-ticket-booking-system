@@ -5,6 +5,14 @@ export function listMyBookings(): Promise<BookingDTO[]> {
   return apiRequest<BookingDTO[]>('/bookings/me');
 }
 
+export function getPublicPass(
+  ticketCode: string,
+): Promise<BookingDTO & { attendeeName?: string }> {
+  return apiRequest<BookingDTO & { attendeeName?: string }>(
+    `/bookings/pass/${encodeURIComponent(ticketCode)}`,
+  );
+}
+
 export function cancelBooking(id: string): Promise<BookingDTO> {
   return apiRequest<BookingDTO>(`/bookings/${id}/cancel`, { method: 'POST' });
 }

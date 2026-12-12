@@ -86,6 +86,8 @@ export interface BookingEventSummaryDTO {
   organizerName?: string;
   category: EventCategory;
   dateTime: string;
+  imageUrl?: string | null;
+  hasAssignedSeating?: boolean;
 }
 
 export interface BookingDTO {

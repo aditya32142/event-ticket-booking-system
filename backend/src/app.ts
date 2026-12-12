@@ -158,7 +158,7 @@ export function createApp(deps: AppDependencies): Express {
     const bookingQueryRepo = new PrismaBookingQueryRepository(deps.prisma);
     const bookingService =
       deps.bookingServiceOverride ??
-      new BookingService(txRunner, clock, bookingQueryRepo, notificationService);
+      new BookingService(txRunner, clock, bookingQueryRepo, notificationService, env.FRONTEND_URL);
     const bookingController = new BookingController(bookingService);
 
     app.use('/api/auth', createAuthRouter(authController, authenticate));

@@ -1,6 +1,14 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 
+export interface TicketPdfItemInput {
+  seatLabel: string;
+  categoryName: string;
+  unitPrice: number;
+  attendeeName: string;
+  attendeeEmail: string;
+}
+
 export interface TicketPdfInput {
   ticketCode: string;
   bookingId: string;
@@ -12,6 +20,8 @@ export interface TicketPdfInput {
   status: 'confirmed' | 'cancelled';
   bookedAt: Date;
   checkedInAt: Date | null;
+  passUrl?: string;
+  items?: TicketPdfItemInput[];
   event: {
     code: string;
     name: string;
@@ -19,12 +29,13 @@ export interface TicketPdfInput {
     organizerName: string;
     category: string;
     dateTime: Date;
+    imageUrl?: string | null;
+    hasAssignedSeating?: boolean;
   };
 }
 
 /**
- * Extracts canonical ETX-* ticketCode from either a plain ticket code string
- * or a JSON QR payload scanned at check-in.
+ * Extracts canonical ETX-* ticketCode from a pass URL, JSON QR payload, or plain ticket code.
  */
 export function extractTicketCode(rawInput: string): string {
   const trimmed = rawInput.trim();
@@ -38,111 +49,190 @@ export function extractTicketCode(rawInput: string): string {
       // Fall through and treat as raw code string.
     }
   }
+  const passMatch = trimmed.match(/ETX-[A-Z0-9]+/i);
+  if (passMatch) {
+    return passMatch[0].toUpperCase();
+  }
   return trimmed.toUpperCase();
 }
 
+async function resolveEventBannerBuffer(imageUrl?: string | null): Promise<Buffer | null> {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('data:image/')) {
+    const commaIdx = imageUrl.indexOf(',');
+    if (commaIdx === -1) return null;
+    try {
+      return Buffer.from(imageUrl.slice(commaIdx + 1), 'base64');
+    } catch {
+      return null;
+    }
+  }
+  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(imageUrl, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const ab = await res.arrayBuffer();
+      return Buffer.from(ab);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 /**
- * Generates an Eventix PDF ticket pass with an embedded QR code PNG buffer.
+ * Generates an Eventix PDF ticket pass with a wide event banner and scannable pass QR code.
  */
 export async function generateBookingTicketPdf(input: TicketPdfInput): Promise<Buffer> {
-  const qrPayload = JSON.stringify({
-    ticketCode: input.ticketCode,
-    bookingId: input.bookingId,
-    eventCode: input.event.code,
-  });
-  const qrBuffer = await QRCode.toBuffer(qrPayload, {
-    type: 'png',
-    width: 180,
-    margin: 1,
-    color: { dark: '#1e1b4b', light: '#ffffff' },
-  });
+  const qrPayload = input.passUrl ?? `https://geteventix.vercel.app/pass/${input.ticketCode}`;
+  const [qrBuffer, bannerBuffer] = await Promise.all([
+    QRCode.toBuffer(qrPayload, {
+      type: 'png',
+      width: 180,
+      margin: 1,
+      color: { dark: '#1e1b4b', light: '#ffffff' },
+    }),
+    resolveEventBannerBuffer(input.event.imageUrl),
+  ]);
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A5', layout: 'landscape', margin: 32 });
+    const doc = new PDFDocument({ size: 'A5', layout: 'landscape', margin: 28 });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    // Header band
-    doc.rect(0, 0, doc.page.width, 76).fill('#4c1d95');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(20).text('EVENTIX', 32, 22);
+    // Purple Header Band
+    doc.rect(0, 0, doc.page.width, 58).fill('#4c1d95');
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text('EVENTIX', 28, 15);
     doc
       .font('Helvetica')
-      .fontSize(10)
+      .fontSize(9)
       .fillColor('#ddd6fe')
-      .text('OFFICIAL EVENT PASS', 32, 47);
+      .text('OFFICIAL EVENT PASS', 28, 37);
 
     doc
       .font('Helvetica-Bold')
-      .fontSize(11)
+      .fontSize(10.5)
       .fillColor('#ffffff')
-      .text(input.status.toUpperCase(), doc.page.width - 140, 32, {
-        width: 108,
+      .text(input.status.toUpperCase(), doc.page.width - 140, 23, {
+        width: 112,
         align: 'right',
       });
 
-    // Event details (left column)
-    const contentTop = 98;
-    doc.fillColor('#4f46e5').font('Helvetica-Bold').fontSize(9).text(
-      `${input.event.category.toUpperCase()}  ·  ${input.event.code}`,
-      32,
-      contentTop,
-    );
+    // Wide Event Banner below header
+    const bannerX = 28;
+    const bannerY = 68;
+    const bannerW = doc.page.width - 56;
+    const bannerH = 74;
+
+    if (bannerBuffer) {
+      doc.save();
+      doc.roundedRect(bannerX, bannerY, bannerW, bannerH, 8).clip();
+      try {
+        doc.image(bannerBuffer, bannerX, bannerY, {
+          cover: [bannerW, bannerH],
+          align: 'center',
+          valign: 'center',
+        });
+      } catch {
+        doc.rect(bannerX, bannerY, bannerW, bannerH).fill('#312e81');
+      }
+      doc.rect(bannerX, bannerY, bannerW, bannerH).fillOpacity(0.45).fill('#0f172a');
+      doc.restore();
+      doc.fillOpacity(1);
+    } else {
+      doc.roundedRect(bannerX, bannerY, bannerW, bannerH, 8).fill('#1e1b4b');
+      doc.roundedRect(bannerX, bannerY, bannerW, 6, 3).fill('#7c3aed');
+    }
+
     doc
-      .fillColor('#0f172a')
+      .fillColor('#ddd6fe')
       .font('Helvetica-Bold')
-      .fontSize(17)
-      .text(input.event.name, 32, contentTop + 16, { width: 340 });
+      .fontSize(8.5)
+      .text(`${input.event.category.toUpperCase()}  ·  ${input.event.code}`, bannerX + 14, bannerY + 14);
+    doc
+      .fillColor('#ffffff')
+      .font('Helvetica-Bold')
+      .fontSize(15)
+      .text(input.event.name, bannerX + 14, bannerY + 29, {
+        width: bannerW - 28,
+        ellipsis: true,
+      });
 
-    const detailsTop = contentTop + 68;
-    doc.font('Helvetica').fontSize(10).fillColor('#475569');
-    doc.text(`Venue: ${input.event.venue}`, 32, detailsTop, { width: 340 });
-    doc.text(`Organizer: ${input.event.organizerName}`, 32, detailsTop + 18, { width: 340 });
+    // Left Column: Event, Seat & Attendee Details
+    const contentTop = bannerY + bannerH + 14;
+    const leftW = 350;
+
+    doc.font('Helvetica').fontSize(9.5).fillColor('#334155');
+    doc.text(`Venue: ${input.event.venue}`, 28, contentTop, { width: leftW });
     doc.text(
-      `Event Date (UTC): ${input.event.dateTime.toISOString().replace('T', ' ').slice(0, 16)} UTC`,
-      32,
-      detailsTop + 36,
-      { width: 340 },
+      `Date (UTC): ${input.event.dateTime.toISOString().replace('T', ' ').slice(0, 16)} UTC  ·  Organizer: ${input.event.organizerName}`,
+      28,
+      contentTop + 15,
+      { width: leftW },
     );
 
+    const items = input.items ?? [];
+    const seatLabels = items.map((i) => `${i.seatLabel} (${i.categoryName})`).join(', ');
+    const ticketTypeLabel =
+      items.length > 0 || input.event.hasAssignedSeating
+        ? `Assigned Seating${items[0]?.categoryName ? ` · ${items[0].categoryName}` : ''}`
+        : 'General Admission';
+
     doc
-      .moveTo(32, detailsTop + 62)
-      .lineTo(370, detailsTop + 62)
+      .moveTo(28, contentTop + 36)
+      .lineTo(28 + leftW, contentTop + 36)
       .strokeColor('#e2e8f0')
       .stroke();
 
-    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(10);
-    doc.text(`Attendee: ${input.attendeeName}`, 32, detailsTop + 74, { width: 340 });
-    doc.font('Helvetica').fillColor('#475569').fontSize(9.5);
-    doc.text(`Email: ${input.attendeeEmail}`, 32, detailsTop + 91, { width: 340 });
-    doc.text(
-      `Tickets: ${input.tickets}   |   Total Paid: INR ${input.totalPrice.toFixed(2)}`,
-      32,
-      detailsTop + 109,
-      { width: 340 },
-    );
-    doc.text(`Ticket Code: ${input.ticketCode}`, 32, detailsTop + 127, { width: 340 });
+    const attendeeNames =
+      items.length > 0
+        ? Array.from(new Set(items.map((i) => i.attendeeName))).join(', ')
+        : input.attendeeName;
 
-    // QR Code card (right column)
-    const qrX = doc.page.width - 184;
-    const qrY = 104;
-    doc.roundedRect(qrX - 10, qrY - 10, 162, 198, 10).fillAndStroke('#f8fafc', '#cbd5e1');
-    doc.image(qrBuffer, qrX + 1, qrY, { width: 140, height: 140 });
+    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(9.5);
+    doc.text(`Attendee(s): ${attendeeNames}`, 28, contentTop + 45, { width: leftW });
+    doc.font('Helvetica').fillColor('#475569').fontSize(9);
+    doc.text(`Contact Email: ${input.attendeeEmail}`, 28, contentTop + 61, { width: leftW });
+    doc.text(`Ticket Type: ${ticketTypeLabel}`, 28, contentTop + 76, { width: leftW });
+    if (seatLabels) {
+      doc.fillColor('#4c1d95').font('Helvetica-Bold').fontSize(9);
+      doc.text(`Selected Seat(s): ${seatLabels}`, 28, contentTop + 91, { width: leftW });
+    }
+    const summaryY = seatLabels ? contentTop + 108 : contentTop + 94;
+    doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(9.5);
+    doc.text(
+      `Tickets: ${input.tickets}   |   Amount Paid: INR ${input.totalPrice.toFixed(2)}`,
+      28,
+      summaryY,
+      { width: leftW },
+    );
+    doc.font('Helvetica').fillColor('#64748b').fontSize(8.5);
+    doc.text(`Ticket Code: ${input.ticketCode}`, 28, summaryY + 16, { width: leftW });
+
+    // Right Column: QR Code Card
+    const qrX = doc.page.width - 178;
+    const qrY = contentTop;
+    doc.roundedRect(qrX - 8, qrY - 6, 158, 174, 10).fillAndStroke('#f8fafc', '#cbd5e1');
+    doc.image(qrBuffer, qrX + 11, qrY + 2, { width: 120, height: 120 });
     doc
       .fillColor('#1e293b')
       .font('Helvetica-Bold')
-      .fontSize(9.5)
-      .text(input.ticketCode, qrX - 6, qrY + 150, { width: 154, align: 'center' });
+      .fontSize(9)
+      .text(input.ticketCode, qrX - 4, qrY + 128, { width: 150, align: 'center' });
     doc
       .fillColor('#64748b')
       .font('Helvetica')
-      .fontSize(8)
+      .fontSize(7.5)
       .text(
-        input.checkedInAt ? 'CHECKED IN' : 'SCAN AT ENTRY GATE',
-        qrX - 6,
-        qrY + 166,
-        { width: 154, align: 'center' },
+        input.checkedInAt ? 'CHECKED IN' : 'SCAN TO VIEW / VERIFY PASS',
+        qrX - 4,
+        qrY + 143,
+        { width: 150, align: 'center' },
       );
 
     doc.end();
