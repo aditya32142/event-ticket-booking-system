@@ -191,8 +191,7 @@ export function assignUniqueEventMedia<
   for (const item of items) {
     const pool = EVENT_IMAGE_POOL[item.category] ?? EVENT_IMAGE_POOL.concert;
     const count = usedCounts.get(item.category) ?? 0;
-    const baseOffset = stableIndex(`${item.code ?? ''}:${item.id}`, pool.length);
-    const chosenIndex = (baseOffset + count) % pool.length;
+    const chosenIndex = count % pool.length;
     usedCounts.set(item.category, count + 1);
     const fallbackSrc = pool[chosenIndex] ?? pool[0]!;
 

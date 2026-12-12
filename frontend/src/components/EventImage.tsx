@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function EventImage({
   src,
@@ -21,14 +21,16 @@ export function EventImage({
   width?: number;
   height?: number;
 }) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [activeSrc, setActiveSrc] = useState(src);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setActiveSrc(src);
-    setLoaded(false);
     setFailed(false);
+    const el = imgRef.current;
+    setLoaded(Boolean(el && el.complete && el.naturalWidth > 0));
   }, [src]);
 
   function handleError() {
@@ -46,11 +48,12 @@ export function EventImage({
         <div
           data-testid="event-image-skeleton"
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-slate-200/35"
+          className="absolute inset-0 z-0 animate-pulse bg-slate-200/35"
         />
       )}
       {!failed ? (
         <img
+          ref={imgRef}
           src={activeSrc}
           alt={alt}
           width={width}
@@ -60,12 +63,12 @@ export function EventImage({
           fetchPriority={priority ? 'high' : 'low'}
           onLoad={() => setLoaded(true)}
           onError={handleError}
-          className={`h-full w-full object-cover ${imgClassName}`}
+          className={`relative z-10 h-full w-full object-cover ${imgClassName}`}
         />
       ) : (
         <div
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center text-white/40"
+          className="absolute inset-0 z-10 flex items-center justify-center text-white/40"
         >
           <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path
