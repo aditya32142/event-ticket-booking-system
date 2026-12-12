@@ -48,11 +48,9 @@ export function ExploreEventsPage() {
   const { showToast } = useToast();
   const now = useNow(30_000);
 
-  const initialCat = searchParams.get('category');
+  const initialCat = searchParams.get('category')?.trim().toLowerCase() ?? '';
   const validInitialCat: EventCategory | '' =
-    initialCat && ['concert', 'conference', 'sports', 'theatre'].includes(initialCat)
-      ? (initialCat as EventCategory)
-      : '';
+    initialCat && /^[a-z0-9-]+$/.test(initialCat) ? initialCat : '';
 
   const [filters, setFilters] = useState<EventSearchFilters>(() =>
     validInitialCat ? { category: validInitialCat } : {},
@@ -62,9 +60,9 @@ export function ExploreEventsPage() {
   const [selectedDetailsEvent, setSelectedDetailsEvent] = useState<EventDTO | null>(null);
 
   useEffect(() => {
-    const paramCat = searchParams.get('category');
-    if (paramCat && ['concert', 'conference', 'sports', 'theatre'].includes(paramCat)) {
-      setFilters((prev) => ({ ...prev, category: paramCat as EventCategory }));
+    const paramCat = searchParams.get('category')?.trim().toLowerCase();
+    if (paramCat && /^[a-z0-9-]+$/.test(paramCat)) {
+      setFilters((prev) => ({ ...prev, category: paramCat }));
     }
   }, [searchParams]);
 

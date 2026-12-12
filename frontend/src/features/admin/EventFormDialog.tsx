@@ -11,6 +11,7 @@ import { useToast } from '../../components/Toast';
 import { toDateTimeLocalValue } from '../../lib/dates';
 import { getEventMedia } from '../../lib/eventMedia';
 import { validateEventForm, type FieldErrors } from '../../lib/validators';
+import { useCategories } from '../categories/useCategories';
 
 interface EventFormDialogProps {
   open: boolean;
@@ -28,6 +29,7 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
   const isEdit = event !== null;
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const { categories } = useCategories();
 
   const [code, setCode] = useState(event?.code ?? '');
   const [name, setName] = useState(event?.name ?? '');
@@ -233,10 +235,11 @@ function EventFormBody({ event, onSuccess, onCancel }: EventFormBodyProps) {
           onChange={(e) => setCategory(e.target.value as EventCategory)}
           error={errors.category}
         >
-          <option value="concert">Concert</option>
-          <option value="conference">Conference</option>
-          <option value="sports">Sports</option>
-          <option value="theatre">Theatre</option>
+          {categories.map((cat) => (
+            <option key={cat.slug} value={cat.slug}>
+              {cat.name}
+            </option>
+          ))}
         </Select>
       </div>
 

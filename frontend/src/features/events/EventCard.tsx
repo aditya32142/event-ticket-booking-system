@@ -1,4 +1,4 @@
-import type { EventCategory, EventDTO } from '../../api/types';
+import type { EventDTO } from '../../api/types';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EventImage } from '../../components/EventImage';
@@ -7,11 +7,12 @@ import { formatLocalDateTime } from '../../lib/dates';
 import { getEventMedia, type EventMediaItem } from '../../lib/eventMedia';
 import { formatInr } from '../../lib/money';
 
-const CATEGORY_TONES: Record<EventCategory, 'indigo' | 'sky' | 'emerald' | 'amber'> = {
+const CATEGORY_TONES: Record<string, 'indigo' | 'sky' | 'emerald' | 'amber' | 'slate'> = {
   concert: 'indigo',
   conference: 'sky',
   sports: 'emerald',
   theatre: 'amber',
+  comedy: 'amber',
 };
 
 export function EventCard({
@@ -57,7 +58,7 @@ export function EventCard({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
           <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-            <Badge tone={CATEGORY_TONES[event.category]}>{event.category}</Badge>
+            <Badge tone={CATEGORY_TONES[event.category] ?? 'indigo'}>{event.category}</Badge>
             {fewSeatsLeft && <Badge tone="amber">Few seats left</Badge>}
             {state === 'sold-out' && <Badge tone="rose">Sold out</Badge>}
           </div>

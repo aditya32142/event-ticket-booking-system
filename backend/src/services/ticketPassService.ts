@@ -60,7 +60,9 @@ export function extractTicketCode(rawInput: string): string {
 }
 
 function loadCategoryBannerFallback(category: string): Buffer | null {
-  const safeCat = ['concert', 'conference', 'sports', 'theatre'].includes(category.toLowerCase())
+  const safeCat = ['concert', 'conference', 'sports', 'theatre', 'comedy'].includes(
+    category.toLowerCase(),
+  )
     ? category.toLowerCase()
     : 'concert';
 

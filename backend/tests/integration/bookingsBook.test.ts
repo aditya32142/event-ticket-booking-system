@@ -311,7 +311,7 @@ describe('Book Tickets API (BK-01, BK-02, BK-04 to BK-10, BK-13 to BK-17)', () =
                 code: row.code,
                 name: row.name,
                 venue: row.venue,
-                category: row.category.toLowerCase() as 'concert' | 'conference' | 'sports' | 'theatre',
+                category: row.category.toLowerCase(),
                 dateTime: row.dateTime,
                 ticketPrice: Number(row.ticketPrice.toString()),
                 seatsAvailable: row.seatsAvailable,

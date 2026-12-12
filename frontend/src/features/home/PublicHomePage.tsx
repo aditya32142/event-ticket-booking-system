@@ -5,8 +5,9 @@ import { Badge } from '../../components/Badge';
 import { Footer } from '../../components/Footer';
 import { HeroCarousel } from '../../components/HeroCarousel';
 import { PublicNavbar } from '../../components/PublicNavbar';
-import { assignUniqueEventMedia, CATEGORY_SHOWCASE } from '../../lib/eventMedia';
+import { assignUniqueEventMedia, getEventMedia } from '../../lib/eventMedia';
 import { formatInr } from '../../lib/money';
+import { useCategories } from '../categories/useCategories';
 
 interface ShowcaseEventPreview {
   id: string;
@@ -91,6 +92,7 @@ const CATEGORY_TONE: Record<EventCategory, 'indigo' | 'sky' | 'emerald' | 'amber
 
 export function PublicHomePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { categories } = useCategories();
   const initialCat = (searchParams.get('category') as EventCategory | null) ?? '';
   const [selectedCategory, setSelectedCategory] = useState<'' | EventCategory>(
     ['concert', 'conference', 'sports', 'theatre'].includes(initialCat) ? initialCat : '',
@@ -165,33 +167,37 @@ export function PublicHomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {CATEGORY_SHOWCASE.map((item) => {
-              const active = selectedCategory === item.category;
+            {categories.map((cat) => {
+              const active = selectedCategory === cat.slug;
+              const fallback = getEventMedia({ code: cat.slug, name: cat.name, category: cat.slug });
+              const imgSrc = cat.imageUrl || fallback.src;
               return (
                 <button
-                  key={item.category}
+                  key={cat.slug}
                   type="button"
-                  onClick={() => chooseCategory(active ? '' : item.category)}
+                  onClick={() => chooseCategory(active ? '' : cat.slug)}
                   className={`group relative overflow-hidden rounded-2xl border text-left transition-all duration-200 cursor-pointer bg-white shadow-xs hover:shadow-md ${
                     active
                       ? 'border-violet-600 ring-2 ring-violet-500/30'
                       : 'border-slate-200 hover:border-violet-300'
                   }`}
                 >
-                  <div className={`relative h-32 w-full overflow-hidden bg-gradient-to-br ${item.gradient}`}>
+                  <div className={`relative h-32 w-full overflow-hidden bg-gradient-to-br ${fallback.gradient}`}>
                     <img
-                      src={item.image}
-                      alt={item.label}
+                      src={imgSrc}
+                      alt={cat.name}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       loading="lazy"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent" />
                     <span className="absolute bottom-3 left-4 text-lg font-extrabold text-white tracking-tight">
-                      {item.label}
+                      {cat.name}
                     </span>
                   </div>
                   <div className="px-4 py-3 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-600">{item.tagline}</span>
+                    <span className="text-xs font-medium text-slate-600 truncate">
+                      {cat.description ?? `Explore live ${cat.name.toLowerCase()} events`}
+                    </span>
                     <span className="text-xs font-bold text-violet-700 shrink-0">
                       {active ? 'Selected' : 'Explore →'}
                     </span>

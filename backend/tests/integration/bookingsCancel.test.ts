@@ -252,7 +252,7 @@ describe('Cancel Booking API (CAN-01 to CAN-05, CAN-07 to CAN-12)', () => {
                   code: b.event.code,
                   name: b.event.name,
                   venue: b.event.venue,
-                  category: b.event.category.toLowerCase() as 'concert' | 'conference' | 'sports' | 'theatre',
+                  category: b.event.category.toLowerCase(),
                   dateTime: b.event.dateTime,
                 },
               };

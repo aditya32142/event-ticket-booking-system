@@ -1,5 +1,5 @@
 import { getPrismaErrorCode } from '../../db/prismaErrors.js';
-import { ConflictError, NotFoundError } from '../../domain/errors.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../domain/errors.js';
 import { Prisma, type Event, type PrismaClient } from '../../generated/prisma/client.js';
 import { toCategoryEnum, toEventDto } from './eventMappers.js';
 import { planDynamicSeatAdjustment } from './seatCapacityHelper.js';
@@ -49,8 +49,14 @@ export class PrismaEventRepository implements EventRepository {
       });
       return toEventDto(created);
     } catch (err) {
-      if (getPrismaErrorCode(err) === 'P2002') {
+      const code = getPrismaErrorCode(err);
+      if (code === 'P2002') {
         throw new ConflictError('EVENT_CODE_TAKEN', `Event code '${input.code}' already exists`);
+      }
+      if (code === 'P2003') {
+        throw new ValidationError(`Category '${input.category}' does not exist`, [
+          { field: 'category', message: 'Selected category does not exist' },
+        ]);
       }
       throw err;
     }
@@ -77,7 +83,7 @@ export class PrismaEventRepository implements EventRepository {
     }
     if (query.category) {
       conditions.push(
-        Prisma.sql`"category" = ${toCategoryEnum(query.category)}::"EventCategory"`,
+        Prisma.sql`"category" = ${query.category.trim().toLowerCase()}`,
       );
     }
 
@@ -219,6 +225,11 @@ export class PrismaEventRepository implements EventRepository {
       }
       if (code === 'P2002') {
         throw new ConflictError('EVENT_CODE_TAKEN', `Event code '${input.code}' already exists`);
+      }
+      if (code === 'P2003') {
+        throw new ValidationError(`Category '${input.category}' does not exist`, [
+          { field: 'category', message: 'Selected category does not exist' },
+        ]);
       }
       throw err;
     }

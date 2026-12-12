@@ -1,8 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { hasEventStarted } from '../../domain/bookingPolicy.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../domain/errors.js';
-import type { EventCategory, Prisma, PrismaClient } from '../../generated/prisma/client.js';
-import type { EventCategoryDto } from '../events/eventService.js';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client.js';
 import type {
   BookingQueryRepository,
   BookingStatusDto,
@@ -21,18 +20,11 @@ interface RawReservedEvent {
   name: string;
   venue: string;
   organizerName: string;
-  category: EventCategory;
+  category: string;
   dateTime: Date;
   ticketPrice: { toString(): string };
   seatsAvailable: number;
 }
-
-const ENUM_TO_CATEGORY: Record<EventCategory, EventCategoryDto> = {
-  CONCERT: 'concert',
-  CONFERENCE: 'conference',
-  SPORTS: 'sports',
-  THEATRE: 'theatre',
-};
 
 function generateTicketCode(): string {
   return `ETX-${randomBytes(5).toString('hex').toUpperCase()}`;
@@ -66,7 +58,7 @@ function mapBookingWithEventRow(row: {
     name: string;
     venue: string;
     organizerName: string;
-    category: EventCategory;
+    category: string;
     dateTime: Date;
     imageUrl: string | null;
     hasAssignedSeating: boolean;
@@ -100,7 +92,7 @@ function mapBookingWithEventRow(row: {
       name: row.event.name,
       venue: row.event.venue,
       organizerName: row.event.organizerName,
-      category: ENUM_TO_CATEGORY[row.event.category],
+      category: row.event.category.toLowerCase(),
       dateTime: row.event.dateTime,
       imageUrl: row.event.imageUrl,
       hasAssignedSeating: row.event.hasAssignedSeating,
@@ -136,7 +128,7 @@ class PrismaBookingTxRepository implements BookingTxRepository {
       name: row.name,
       venue: row.venue,
       organizerName: row.organizerName,
-      category: ENUM_TO_CATEGORY[row.category],
+      category: row.category.toLowerCase(),
       dateTime: row.dateTime,
       ticketPrice: Number(row.ticketPrice.toString()),
       seatsAvailable: row.seatsAvailable,
@@ -221,7 +213,7 @@ class PrismaBookingTxRepository implements BookingTxRepository {
         name: reserved.name,
         venue: reserved.venue,
         organizerName: reserved.organizerName,
-        category: ENUM_TO_CATEGORY[reserved.category],
+        category: reserved.category.toLowerCase(),
         dateTime: reserved.dateTime,
         ticketPrice: Number(reserved.ticketPrice.toString()),
         seatsAvailable: reserved.seatsAvailable,

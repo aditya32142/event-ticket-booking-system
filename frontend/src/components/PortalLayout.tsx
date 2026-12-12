@@ -9,6 +9,7 @@ import {
 } from '../api/notificationsApi';
 import type { EventCategory } from '../api/types';
 import { useAuth } from '../features/auth/AuthContext';
+import { useCategories } from '../features/categories/useCategories';
 import { formatLocalDateTime } from '../lib/dates';
 import { getDisplayName } from '../lib/displayName';
 import { BrandLogo } from './BrandLogo';
@@ -16,12 +17,11 @@ import { Button } from './Button';
 import { Footer } from './Footer';
 import { ServerWakeBanner } from './ServerWakeBanner';
 
-const NAV_CATEGORIES: Array<{ value: EventCategory; label: string }> = [
-  { value: 'concert', label: 'Concerts' },
-  { value: 'conference', label: 'Conferences' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'theatre', label: 'Theatre' },
-];
+function getNavCategoryLabel(slug: string, name: string): string {
+  if (slug === 'concert') return 'Concerts';
+  if (slug === 'conference') return 'Conferences';
+  return name;
+}
 
 function getInitials(name?: string): string {
   if (!name) return 'U';
@@ -32,6 +32,7 @@ function getInitials(name?: string): string {
 
 export function PortalLayout({ children }: { children: ReactNode }) {
   const { user, logout, isWakingServer } = useAuth();
+  const { categories: activeCategories } = useCategories();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -51,18 +52,27 @@ export function PortalLayout({ children }: { children: ReactNode }) {
     enabled: Boolean(user),
   });
 
+  const navCategories = useMemo(
+    () =>
+      activeCategories.map((c) => ({
+        value: c.slug,
+        label: getNavCategoryLabel(c.slug, c.name),
+      })),
+    [activeCategories],
+  );
+
   const eventsByCategory = useMemo(() => {
-    const grouped: Record<EventCategory, typeof upcomingEventsQuery.data> = {
-      concert: [],
-      conference: [],
-      sports: [],
-      theatre: [],
-    };
+    const grouped: Record<string, typeof upcomingEventsQuery.data> = {};
+    for (const c of navCategories) {
+      grouped[c.value] = [];
+    }
     for (const evt of upcomingEventsQuery.data ?? []) {
-      grouped[evt.category]?.push(evt);
+      const list = grouped[evt.category] ?? [];
+      list.push(evt);
+      grouped[evt.category] = list;
     }
     return grouped;
-  }, [upcomingEventsQuery.data]);
+  }, [upcomingEventsQuery.data, navCategories]);
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
@@ -172,7 +182,7 @@ export function PortalLayout({ children }: { children: ReactNode }) {
               aria-label="Event categories navigation"
               className="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-600"
             >
-              {NAV_CATEGORIES.map((cat) => {
+              {navCategories.map((cat) => {
                 const items = eventsByCategory[cat.value] ?? [];
                 const isOpen = openCategory === cat.value;
                 return (
@@ -485,6 +495,13 @@ export function PortalLayout({ children }: { children: ReactNode }) {
                       <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
                     </svg>
                     {!sidebarCollapsed && <span>Event Management</span>}
+                  </NavLink>
+
+                  <NavLink to="/admin/categories" className={navLinkClass} title="Categories">
+                    <svg className="h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Categories</span>}
                   </NavLink>
 
                   <NavLink to="/admin/bookings" className={navLinkClass} title="Booking Management">

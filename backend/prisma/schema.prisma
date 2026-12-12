@@ -12,13 +12,6 @@ enum Role {
   ADMIN
 }
 
-enum EventCategory {
-  CONCERT
-  CONFERENCE
-  SPORTS
-  THEATRE
-}
-
 enum BookingStatus {
   CONFIRMED
   CANCELLED
@@ -56,13 +49,30 @@ model User {
   @@map("users")
 }
 
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(60)
+  slug        String   @unique @db.VarChar(60)
+  description String?  @db.VarChar(300)
+  imageUrl    String?  @db.Text
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+  events      Event[]
+
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
 model Event {
   id             String        @id @default(uuid()) @db.Uuid
   code           String        @unique @db.VarChar(20)
   name           String        @db.VarChar(150)
   venue          String        @db.VarChar(150)
   organizerName  String        @default("Eventix Live") @db.VarChar(120)
-  category       EventCategory
+  category       String        @db.VarChar(60)
+  categoryRef    Category      @relation(fields: [category], references: [slug], onUpdate: Cascade, onDelete: Restrict)
   dateTime       DateTime      @db.Timestamptz(6)
   ticketPrice        Decimal             @db.Decimal(10, 2)
   seatsAvailable     Int

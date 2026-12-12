@@ -1,6 +1,19 @@
 export type UserRole = 'user' | 'admin';
-export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
+export type EventCategory = string;
 export type BookingStatus = 'confirmed' | 'cancelled';
+
+export interface CategoryDTO {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  imageUrl: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  eventCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
 export type NotificationType = 'BOOKING_CONFIRMED' | 'BOOKING_CANCELLED' | 'EVENT_UPDATED';
 export type SeatStatus = 'available' | 'booked' | 'blocked';
 

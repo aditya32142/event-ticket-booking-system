@@ -111,7 +111,7 @@ export const CATEGORY_SHOWCASE: CategoryMeta[] = [
   },
 ];
 
-const EVENT_IMAGE_POOL: Record<EventCategory, string[]> = {
+const EVENT_IMAGE_POOL: Record<string, string[]> = {
   concert: [
     '/images/events/concert-1.webp',
     '/images/events/concert-2.webp',
@@ -136,13 +136,15 @@ const EVENT_IMAGE_POOL: Record<EventCategory, string[]> = {
     '/images/events/theatre-3.webp',
     '/images/events/theatre-4.webp',
   ],
+  comedy: ['/images/categories/comedy.webp'],
 };
 
-const CATEGORY_GRADIENTS: Record<EventCategory, string> = {
+const CATEGORY_GRADIENTS: Record<string, string> = {
   concert: 'from-slate-900 via-slate-800 to-indigo-950',
   conference: 'from-slate-900 via-blue-950 to-slate-800',
   sports: 'from-slate-900 via-emerald-950 to-slate-800',
   theatre: 'from-stone-900 via-rose-950 to-slate-900',
+  comedy: 'from-amber-950 via-stone-900 to-rose-950',
 };
 
 function stableIndex(seed: string, length: number): number {
@@ -160,20 +162,20 @@ export function getEventMedia(event: {
   category: EventCategory;
   imageUrl?: string | null;
 }): EventMediaItem {
-  const pool = EVENT_IMAGE_POOL[event.category] ?? EVENT_IMAGE_POOL.concert;
+  const pool = EVENT_IMAGE_POOL[event.category] ?? EVENT_IMAGE_POOL.concert!;
   const seed = `${event.code ?? ''}:${event.id ?? ''}:${event.name ?? ''}`;
   const fallbackSrc = pool[stableIndex(seed, pool.length)] ?? pool[0]!;
   if (event.imageUrl) {
     return {
       src: optimizeCloudinaryUrl(event.imageUrl, 800),
       fallbackSrc,
-      gradient: CATEGORY_GRADIENTS[event.category] ?? CATEGORY_GRADIENTS.concert,
+      gradient: CATEGORY_GRADIENTS[event.category] ?? CATEGORY_GRADIENTS.concert!,
       alt: `${event.name ?? event.category} (${event.category})`,
     };
   }
   return {
     src: fallbackSrc,
-    gradient: CATEGORY_GRADIENTS[event.category] ?? CATEGORY_GRADIENTS.concert,
+    gradient: CATEGORY_GRADIENTS[event.category] ?? CATEGORY_GRADIENTS.concert!,
     alt: `${event.name ?? event.category} (${event.category})`,
   };
 }
@@ -189,7 +191,7 @@ export function assignUniqueEventMedia<
   const usedCounts = new Map<EventCategory, number>();
 
   for (const item of items) {
-    const pool = EVENT_IMAGE_POOL[item.category] ?? EVENT_IMAGE_POOL.concert;
+    const pool = EVENT_IMAGE_POOL[item.category] ?? EVENT_IMAGE_POOL.concert!;
     const count = usedCounts.get(item.category) ?? 0;
     const chosenIndex = count % pool.length;
     usedCounts.set(item.category, count + 1);
@@ -199,7 +201,7 @@ export function assignUniqueEventMedia<
       result.set(item.id, {
         src: optimizeCloudinaryUrl(item.imageUrl, 800),
         fallbackSrc,
-        gradient: CATEGORY_GRADIENTS[item.category] ?? CATEGORY_GRADIENTS.concert,
+        gradient: CATEGORY_GRADIENTS[item.category] ?? CATEGORY_GRADIENTS.concert!,
         alt: `${item.name ?? item.category} (${item.category})`,
       });
       continue;
@@ -207,7 +209,7 @@ export function assignUniqueEventMedia<
 
     result.set(item.id, {
       src: fallbackSrc,
-      gradient: CATEGORY_GRADIENTS[item.category] ?? CATEGORY_GRADIENTS.concert,
+      gradient: CATEGORY_GRADIENTS[item.category] ?? CATEGORY_GRADIENTS.concert!,
       alt: `${item.name ?? item.category} (${item.category})`,
     });
   }

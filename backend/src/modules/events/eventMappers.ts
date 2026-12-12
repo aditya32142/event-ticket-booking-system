@@ -1,25 +1,11 @@
-import type { Event, EventCategory } from '../../generated/prisma/client.js';
+import type { Event } from '../../generated/prisma/client.js';
 import type { EventCategoryDto, EventDTO, SeatTierSummaryDTO } from './eventService.js';
 
-const CATEGORY_TO_ENUM: Record<EventCategoryDto, EventCategory> = {
-  concert: 'CONCERT',
-  conference: 'CONFERENCE',
-  sports: 'SPORTS',
-  theatre: 'THEATRE',
-};
-
-const ENUM_TO_CATEGORY: Record<EventCategory, EventCategoryDto> = {
-  CONCERT: 'concert',
-  CONFERENCE: 'conference',
-  SPORTS: 'sports',
-  THEATRE: 'theatre',
-};
-
 /**
- * Converts a lowercase API category into the uppercase Prisma EventCategory enum.
+ * Normalizes a category slug to lowercase.
  */
-export function toCategoryEnum(category: EventCategoryDto): EventCategory {
-  return CATEGORY_TO_ENUM[category];
+export function toCategoryEnum(category: EventCategoryDto): string {
+  return category.trim().toLowerCase();
 }
 
 /**
@@ -47,7 +33,7 @@ export function toEventDto(
     name: event.name,
     venue: event.venue,
     organizerName: event.organizerName,
-    category: ENUM_TO_CATEGORY[event.category],
+    category: event.category.toLowerCase(),
     dateTime: event.dateTime.toISOString(),
     ticketPrice: basePrice,
     startingPrice,

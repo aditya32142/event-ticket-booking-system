@@ -30,10 +30,16 @@ const organizerNameSchema = z
   .min(1, 'Organizer name must not be blank')
   .max(120, 'Organizer name must be at most 120 characters');
 
-const eventCategorySchema = z.enum(EVENT_CATEGORIES, {
-  required_error: 'Category is required',
-  invalid_type_error: 'Category must be one of concert, conference, sports, theatre',
-});
+const eventCategorySchema = z
+  .string({
+    required_error: 'Category is required',
+    invalid_type_error: 'Category must be a string slug',
+  })
+  .trim()
+  .toLowerCase()
+  .min(2, 'Category slug must be 2 to 60 characters')
+  .max(60, 'Category slug must be 2 to 60 characters')
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Category slug may only contain lowercase letters, digits, and hyphens');
 
 const eventDateTimeSchema = z
   .string({ required_error: 'Date and time are required' })

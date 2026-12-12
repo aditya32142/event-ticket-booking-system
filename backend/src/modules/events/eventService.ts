@@ -10,7 +10,7 @@ import type {
   UpdateSeatsStatusInput,
 } from './eventSchemas.js';
 
-export type EventCategoryDto = 'concert' | 'conference' | 'sports' | 'theatre';
+export type EventCategoryDto = string;
 export type SeatStatusDto = 'available' | 'booked' | 'blocked';
 
 export interface SeatTierSummaryDTO {

@@ -12,6 +12,17 @@ import {
 } from './fixtures';
 
 export const defaultHandlers = [
+  http.get(`${API_BASE_URL}/categories`, () => {
+    return HttpResponse.json({
+      data: [
+        { id: 'cat-1', name: 'Concert', slug: 'concert', description: 'Live concerts', imageUrl: '/images/events/concert-2.webp', isActive: true, sortOrder: 1, eventCount: 1, createdAt: '', updatedAt: '' },
+        { id: 'cat-2', name: 'Conference', slug: 'conference', description: 'Tech conferences', imageUrl: '/images/events/conference-1.webp', isActive: true, sortOrder: 2, eventCount: 1, createdAt: '', updatedAt: '' },
+        { id: 'cat-3', name: 'Sports', slug: 'sports', description: 'Stadium sports', imageUrl: '/images/events/sports-3.webp', isActive: true, sortOrder: 3, eventCount: 1, createdAt: '', updatedAt: '' },
+        { id: 'cat-4', name: 'Theatre', slug: 'theatre', description: 'Stage plays', imageUrl: '/images/events/theatre-2.webp', isActive: true, sortOrder: 4, eventCount: 1, createdAt: '', updatedAt: '' },
+      ],
+    });
+  }),
+
   http.get(`${API_BASE_URL}/auth/config`, () => {
     return HttpResponse.json({
       data: { googleClientId: null, emailResetEnabled: false },

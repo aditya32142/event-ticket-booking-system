@@ -48,11 +48,12 @@ describe('Event validation schemas (EVT-06 to EVT-10)', () => {
     expect(createEventSchema.safeParse({ ...validPayload, seatsAvailable: 0 }).success).toBe(true);
   });
 
-  it('EVT-09: rejects unknown category', () => {
-    expect(createEventSchema.safeParse({ ...validPayload, category: 'festival' }).success).toBe(
+  it('EVT-09: rejects invalid category slug and accepts dynamic category slugs', () => {
+    expect(createEventSchema.safeParse({ ...validPayload, category: 'invalid slug!' }).success).toBe(
       false,
     );
-    for (const category of ['concert', 'conference', 'sports', 'theatre']) {
+    expect(createEventSchema.safeParse({ ...validPayload, category: '' }).success).toBe(false);
+    for (const category of ['concert', 'conference', 'sports', 'theatre', 'comedy']) {
       expect(createEventSchema.safeParse({ ...validPayload, category }).success).toBe(true);
     }
   });

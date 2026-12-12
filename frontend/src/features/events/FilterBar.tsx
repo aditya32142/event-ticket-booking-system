@@ -1,16 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { EventSearchFilters } from '../../api/eventsApi';
-import type { EventCategory } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-
-const CATEGORIES: Array<{ value: '' | EventCategory; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'concert', label: 'Concert' },
-  { value: 'conference', label: 'Conference' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'theatre', label: 'Theatre' },
-];
+import { useCategories } from '../categories/useCategories';
 
 export function FilterBar({
   filters,
@@ -21,6 +13,11 @@ export function FilterBar({
   onApply: (next: EventSearchFilters) => void;
   onClear: () => void;
 }) {
+  const { categories: activeCategories } = useCategories();
+  const categoryOptions = [
+    { value: '', label: 'All' },
+    ...activeCategories.map((c) => ({ value: c.slug, label: c.name })),
+  ];
   const [draft, setDraft] = useState<EventSearchFilters>(filters);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [rangeError, setRangeError] = useState<string | null>(null);
@@ -61,7 +58,7 @@ export function FilterBar({
     <section aria-label="Search and filter events" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Category filter">
-          {CATEGORIES.map((cat) => {
+          {categoryOptions.map((cat) => {
             const active = (draft.category ?? '') === cat.value;
             return (
               <button

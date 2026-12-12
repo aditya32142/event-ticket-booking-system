@@ -25,6 +25,9 @@ import {
   PrismaTransactionRunner,
 } from './modules/bookings/bookingRepository.js';
 import { BookingService } from './modules/bookings/bookingService.js';
+import { CategoryController } from './modules/categories/categoryController.js';
+import { PrismaCategoryRepository } from './modules/categories/categoryRepository.js';
+import { createCategoriesRouter } from './modules/categories/categoriesRouter.js';
 import { EventController } from './modules/events/eventController.js';
 import { PrismaEventRepository } from './modules/events/eventRepository.js';
 import { EventService } from './modules/events/eventService.js';
@@ -148,6 +151,9 @@ export function createApp(deps: AppDependencies): Express {
     const adminService = new AdminService(adminRepo);
     const adminController = new AdminController(adminService, clock);
 
+    const categoryRepo = new PrismaCategoryRepository(deps.prisma);
+    const categoryController = new CategoryController(categoryRepo);
+
     const cloudinaryService = new CloudinaryService({
       cloudName: env.CLOUDINARY_CLOUD_NAME,
       apiKey: env.CLOUDINARY_API_KEY,
@@ -168,6 +174,7 @@ export function createApp(deps: AppDependencies): Express {
     const bookingController = new BookingController(bookingService);
 
     app.use('/api/auth', createAuthRouter(authController, authenticate));
+    app.use('/api/categories', createCategoriesRouter(authenticate, categoryController));
     app.use(
       '/api/events',
       createEventsRouter(authenticate, eventController, bookingController, followController),
