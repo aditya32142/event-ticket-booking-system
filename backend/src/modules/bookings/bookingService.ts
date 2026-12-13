@@ -505,6 +505,11 @@ export class BookingService {
     const dto = toBookingDto(record, this.clock.now());
     return {
       ...dto,
+      items: dto.items?.map((item) => ({
+        ...item,
+        attendeeEmail: '',
+        attendeePhone: null,
+      })),
       attendeeName:
         record.attendee?.name ??
         record.items?.[0]?.attendeeName ??

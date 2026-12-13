@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { API_BASE_URL } from '../../api/client';
 import { ToastProvider } from '../../components/Toast';
 import { server } from '../../test/server';
+import { AuthProvider } from '../auth/AuthContext';
 import { PublicPassPage } from './PublicPassPage';
 import { TicketPassModal } from './TicketPassModal';
 
@@ -13,11 +16,17 @@ function renderWithRouter(ui: React.ReactElement, initialEntry = '/') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <QueryClientProvider client={qc}>
-        <ToastProvider>{ui}</ToastProvider>
+        <AuthProvider>
+          <ToastProvider>{ui}</ToastProvider>
+        </AuthProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );
 }
+
+afterEach(() => {
+  window.localStorage.clear();
+});
 
 describe('TicketPassModal & PublicPassPage enhancements (RED)', () => {
   it('TicketPassModal renders event image banner, seat details, and ticket type', () => {
@@ -140,5 +149,100 @@ describe('TicketPassModal & PublicPassPage enhancements (RED)', () => {
     expect(screen.getByText(/Valid Confirmed Pass/i)).toBeInTheDocument();
     expect(screen.getAllByText('ETX-9B270A0037').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/C3/)).toBeInTheDocument();
+  });
+
+  it('Admin scanning /pass/:ticketCode sees lightweight validation view and checks in atomically', async () => {
+    const user = userEvent.setup();
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = btoa(
+      JSON.stringify({ sub: 'admin-1', role: 'admin', exp: Math.floor(Date.now() / 1000) + 3600 }),
+    );
+    window.localStorage.setItem(
+      'eventix_session',
+      JSON.stringify({
+        token: `${header}.${payload}.sig`,
+        user: { id: 'admin-1', name: 'Demo Admin', email: 'admin@eventix.app', role: 'admin' },
+      }),
+    );
+
+    let checkedIn = false;
+    server.use(
+      http.get(`${API_BASE_URL}/bookings/pass/ETX-4D96F739A6`, () =>
+        HttpResponse.json({
+          data: {
+            id: 'b-igl',
+            ticketCode: 'ETX-4D96F739A6',
+            tickets: 2,
+            unitPrice: 1999,
+            totalPrice: 3998,
+            status: 'confirmed',
+            bookedAt: '2026-12-12T14:55:00.000Z',
+            cancelledAt: null,
+            checkedInAt: checkedIn ? '2026-12-13T11:00:00.000Z' : null,
+            canCancel: true,
+            attendeeName: 'Demo Customer',
+            event: {
+              id: 'ev-igl',
+              code: 'COM-IGL26',
+              name: "India's Got Latent",
+              venue: 'Habitat Comedy Club, Mumbai',
+              category: 'comedy',
+              dateTime: '2026-12-27T14:30:00.000Z',
+            },
+          },
+        }),
+      ),
+      http.post(`${API_BASE_URL}/bookings/validate-ticket`, () => {
+        if (checkedIn) {
+          return HttpResponse.json(
+            { error: { code: 'ALREADY_CHECKED_IN', message: 'Already checked in' } },
+            { status: 409 },
+          );
+        }
+        checkedIn = true;
+        return HttpResponse.json({
+          data: {
+            valid: true,
+            booking: {
+              id: 'b-igl',
+              ticketCode: 'ETX-4D96F739A6',
+              tickets: 2,
+              unitPrice: 1999,
+              totalPrice: 3998,
+              status: 'confirmed',
+              bookedAt: '2026-12-12T14:55:00.000Z',
+              cancelledAt: null,
+              checkedInAt: '2026-12-13T11:00:00.000Z',
+              canCancel: true,
+              event: {
+                id: 'ev-igl',
+                code: 'COM-IGL26',
+                name: "India's Got Latent",
+                venue: 'Habitat Comedy Club, Mumbai',
+                category: 'comedy',
+                dateTime: '2026-12-27T14:30:00.000Z',
+              },
+            },
+            attendee: { name: 'Demo Customer', email: 'demo.customer@eventix.app' },
+          },
+        });
+      }),
+    );
+
+    renderWithRouter(
+      <Routes>
+        <Route path="/pass/:ticketCode" element={<PublicPassPage />} />
+      </Routes>,
+      '/pass/ETX-4D96F739A6',
+    );
+
+    expect(await screen.findByText("India's Got Latent")).toBeInTheDocument();
+    expect(screen.getByText('Valid')).toBeInTheDocument();
+    expect(screen.getByText('Demo Customer')).toBeInTheDocument();
+    expect(screen.getByText('2 seats')).toBeInTheDocument();
+    expect(screen.queryByText(/Official Event Pass/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /confirm check-in/i }));
+    expect(await screen.findByText('Check-in Successful')).toBeInTheDocument();
   });
 });
