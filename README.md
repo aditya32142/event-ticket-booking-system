@@ -15,7 +15,7 @@ A full-stack, concurrency-safe event discovery and ticket booking platform built
 | **Backend REST API** | Render | https://event-ticket-booking-api-oa92.onrender.com/api |
 | **API Health & DB Readiness** | Render + Neon PostgreSQL | https://event-ticket-booking-api-oa92.onrender.com/api/health/ready |
 
-> **Cold-Start Note:** The backend runs on Render's free tier and Neon serverless PostgreSQL; after periods of inactivity, the first request may take 30–50 seconds to wake up (the frontend shows an automatic wake-up banner during cold starts).
+> **Cold-Start Note:** The backend runs on Render's free tier and Neon serverless PostgreSQL; after periods of inactivity, the first request may take 30–50 seconds to wake up (the frontend keeps the page layout visible with a subtle loading/connecting indicator while automatically retrying).
 
 ## Reviewer Quick Tour
 
@@ -40,6 +40,42 @@ Eventix enables:
 2. **Immutable Price Snapshot ([ADR 0002](docs/decisions/0002-booking-price-snapshot.md)):** `bookings.unit_price` and `bookings.total_price` (computed via integer-cent math) are persisted at purchase time so later admin price updates do not alter past receipts.
 3. **Immutable Seats on Event Update ([ADR 0003](docs/decisions/0003-immutable-seats-on-update.md)):** `PUT /api/events/:id` updates event metadata only; capacity additions must go exclusively through `POST /api/events/:id/add-seats`.
 4. **Stateless Bearer JWT ([ADR 0004](docs/decisions/0004-jwt-localstorage-transport.md) & [ADR 0005](docs/decisions/0005-role-in-token.md)):** HS256 JWT tokens carry `{ sub, role }` (`24h` TTL) with `Authorization: Bearer <token>` transport and server-side RBAC on every protected route.
+
+---
+
+## Screenshots
+
+### Customer Application
+
+| Public Homepage & Hero Carousel | Browse by Category & Upcoming Showcase |
+| :---: | :---: |
+| ![Public Homepage Hero Carousel](screenshots/01-public-homepage-hero.jpg) | ![Browse by Category & Upcoming Showcase](screenshots/02-browse-categories-showcase.jpg) |
+
+### Customer Portal
+
+| Customer Dashboard | Explore Upcoming Events & Filters |
+| :---: | :---: |
+| ![Customer Dashboard](screenshots/03-customer-dashboard.jpg) | ![Explore Upcoming Events & Filters](screenshots/04-explore-events.jpg) |
+
+| My Account & Profile |
+| :---: |
+| ![My Account & Profile](screenshots/06-my-account.jpg) |
+
+### Booking System
+
+| Interactive Seat Selection & Multi-Tier Pricing | My Bookings, QR Passes & PDF Tickets |
+| :---: | :---: |
+| ![Interactive Seat Selection](screenshots/10-interactive-seat-selection.jpg) | ![My Bookings](screenshots/05-my-bookings.jpg) |
+
+### Admin Portal
+
+| Admin Dashboard & Revenue Metrics | Admin Event Management Console |
+| :---: | :---: |
+| ![Admin Dashboard](screenshots/07-admin-dashboard.jpg) | ![Admin Event Management](screenshots/08-admin-event-management.jpg) |
+
+| Admin Ticket / QR Check-In Verification |
+| :---: |
+| ![Admin QR Verification](screenshots/09-admin-qr-verification.jpg) |
 
 ---
 
