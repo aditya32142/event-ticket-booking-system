@@ -88,7 +88,7 @@ export function validateEventForm(
   if (input.venue.trim().length < 1 || input.venue.trim().length > 150) {
     errors.venue = 'Venue must be 1–150 characters';
   }
-  if (!['concert', 'conference', 'sports', 'theatre'].includes(input.category)) {
+  if (!/^[a-z0-9-]+$/.test(input.category.trim().toLowerCase())) {
     errors.category = 'Select a valid category';
   }
   const parsedDate = input.dateTimeLocal ? new Date(input.dateTimeLocal) : null;

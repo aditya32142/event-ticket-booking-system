@@ -398,7 +398,7 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
     expect(screen.getByText(`Full name: ${userAsha.name}`)).toBeInTheDocument();
   });
 
-  it('provides minimal Test Customer and Test Admin quick login buttons on Login and Register pages', async () => {
+  it('provides minimal Customer and Admin quick login buttons on Login and Register pages', async () => {
     const user = userEvent.setup();
     server.use(
       http.post(`${API_BASE_URL}/auth/demo`, async ({ request }) => {
@@ -414,12 +414,12 @@ describe('Explore Page, FAQ, Footer, Notifications, Follows, QR Passes & Auth En
     );
 
     const view = renderWithProviders(<AppRoutes />, { initialEntries: ['/register'] });
-    expect(screen.getByRole('button', { name: /test customer/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /test admin/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^customer$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^admin$/i })).toBeInTheDocument();
     view.unmount();
 
     renderWithProviders(<AppRoutes />, { initialEntries: ['/login'] });
-    await user.click(screen.getByRole('button', { name: /test admin/i }));
+    await user.click(screen.getByRole('button', { name: /^admin$/i }));
     expect(await screen.findByText(/welcome back, root admin!/i)).toBeInTheDocument();
   });
 });

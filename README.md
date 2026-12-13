@@ -78,7 +78,17 @@ cd frontend && npm ci && npm run dev
 node scripts/generate-test-report.mjs
 ```
 
-### Seeded Demo Accounts (`backend/prisma/seed.ts`)
+### Demo & Seeded Accounts
+
+#### 1. Quick Demo Access (One-Click on Login & Signup)
+Click the **Customer** or **Admin** button under *Quick Demo Access* on `/login` or `/register` (passwordless demo accounts):
+
+| Role | Email | Login Method |
+| :--- | :--- | :--- |
+| **Admin** | `demo.admin@eventix.app` | Click **Admin** button |
+| **Customer** | `demo.customer@eventix.app` | Click **Customer** button |
+
+#### 2. Seeded Email & Password Accounts (`backend/prisma/seed.ts`)
 
 | Role | Email | Password |
 | :--- | :--- | :--- |

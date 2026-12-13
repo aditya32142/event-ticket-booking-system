@@ -334,8 +334,8 @@ describe('Admin & Account enhancements (RED)', () => {
     expect(bannerImg?.className).not.toContain('opacity-25');
 
     expect(screen.getByText(/quick demo access/i)).toBeInTheDocument();
-    const customerBtn = screen.getByRole('button', { name: /test customer/i });
-    const adminBtn = screen.getByRole('button', { name: /test admin/i });
+    const customerBtn = screen.getByRole('button', { name: /^customer$/i });
+    const adminBtn = screen.getByRole('button', { name: /^admin$/i });
     expect(customerBtn.className).toContain('bg-violet-600');
     expect(adminBtn.className).toContain('bg-slate-900');
     expect(customerBtn.querySelector('svg')).toBeTruthy();
