@@ -136,7 +136,8 @@ describe('TicketPassModal & PublicPassPage enhancements (RED)', () => {
       '/pass/ETX-9B270A0037',
     );
 
-    expect(await screen.findByText(/Midnight Symphony & Indie Rock Live/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Midnight Symphony & Indie Rock Live/i)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Valid Confirmed Pass/i)).toBeInTheDocument();
     expect(screen.getAllByText('ETX-9B270A0037').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/C3/)).toBeInTheDocument();
   });
